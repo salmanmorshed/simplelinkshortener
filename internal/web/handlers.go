@@ -36,7 +36,39 @@ func (h *Handler) OpenHomePage() http.HandlerFunc {
 	}
 }
 
-func (h *Handler) OpenShortLink() http.HandlerFunc {
+func (h *Handler) OpenShortLink(cache *linkCache) http.HandlerFunc {
+	if h.Conf.Server.UseCache {
+		if cache == nil {
+			// TODO: log fallback
+			goto nocache
+		}
+		return func(w http.ResponseWriter, r *http.Request) {
+			encodedID := r.PathValue("id")
+
+			if url, hit := cache.Get(encodedID); hit {
+				http.Redirect(w, r, url, http.StatusFound)
+				return
+			}
+
+			decodedID := h.Codec.Decode(encodedID)
+			if decodedID <= 0 {
+				http.NotFound(w, r)
+				return
+			}
+
+			link, err := h.Store.RetrieveLink(r.Context(), uint(decodedID))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+
+			cache.Set(encodedID, uint(decodedID), link.URL)
+
+			http.Redirect(w, r, link.URL, http.StatusFound)
+		}
+	}
+
+nocache:
 	return func(w http.ResponseWriter, r *http.Request) {
 		encodedID := r.PathValue("id")
 		decodedID := h.Codec.Decode(encodedID)
@@ -237,7 +269,7 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 	}
 }
 
-func (h *Handler) LinkDelete() http.HandlerFunc {
+func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		encodedID := r.PathValue("id")
 		if encodedID == "" {
@@ -266,6 +298,10 @@ func (h *Handler) LinkDelete() http.HandlerFunc {
 		if err := h.Store.DeleteLink(r.Context(), link.ID); err != nil {
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
+		}
+
+		if h.Conf.Server.UseCache && cache != nil {
+			cache.Remove(encodedID)
 		}
 
 		w.WriteHeader(http.StatusNoContent)

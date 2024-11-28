@@ -34,7 +34,7 @@ func StartServer(ctx context.Context, cfgPath string) error {
 	go func() { errCh <- serve() }()
 	go func() {
 		<-ctx.Done()
-		// TODO: wait for cache flush
+		web.CacheWG.Wait() // wait for flush
 		errCh <- nil
 	}()
 
