@@ -56,13 +56,13 @@ func (h *Handler) OpenShortLink(cache *linkCache) http.HandlerFunc {
 				return
 			}
 
-			link, err := h.Store.RetrieveLink(r.Context(), uint(decodedID))
+			link, err := h.Store.RetrieveLink(r.Context(), int64(decodedID), false)
 			if err != nil {
 				http.NotFound(w, r)
 				return
 			}
 
-			cache.Set(encodedID, uint(decodedID), link.URL)
+			cache.Set(encodedID, int64(decodedID), link.URL)
 
 			http.Redirect(w, r, link.URL, http.StatusFound)
 		}
@@ -77,7 +77,7 @@ nocache:
 			return
 		}
 
-		link, err := h.Store.RetrieveLinkAndBumpVisits(r.Context(), uint(decodedID))
+		link, err := h.Store.RetrieveLink(r.Context(), int64(decodedID), true)
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -145,7 +145,7 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			return
 		}
 
-		limit, err := strconv.Atoi(defaultQuery(r, "limit", "10"))
+		limit, err := strconv.ParseInt(defaultQuery(r, "limit", "10"), 10, 64)
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid limit value"})
 			return
@@ -155,18 +155,17 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			return
 		}
 
-		offset, err := strconv.Atoi(defaultQuery(r, "offset", "0"))
+		offset, err := strconv.ParseInt(defaultQuery(r, "offset", "0"), 10, 64)
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid offset value"})
 			return
 		}
-		totalLinkCount := h.Store.GetLinkCountForUser(r.Context(), user.Username)
-		if offset < 0 || uint(offset) > totalLinkCount {
-			writeJSON(w, http.StatusBadRequest, JD{"error": "offset value out of bounds"})
+		if offset < 0 {
+			writeJSON(w, http.StatusBadRequest, JD{"error": "offset must not be negative"})
 			return
 		}
 
-		links, err := h.Store.RetrieveLinksForUser(r.Context(), user.Username, limit, offset)
+		totalLinkCount, links, err := h.Store.RetrieveLinksForUser(r.Context(), user.ID, limit, offset)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
@@ -217,7 +216,7 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 			return
 		}
 
-		link, err := h.Store.CreateLink(r.Context(), data.URL, user.Username)
+		link, err := h.Store.CreateLink(r.Context(), data.URL, user.ID)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
@@ -243,7 +242,7 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 
 		decodedID := h.Codec.Decode(encodedID)
 
-		link, err := h.Store.RetrieveLink(r.Context(), uint(decodedID))
+		link, err := h.Store.RetrieveLink(r.Context(), int64(decodedID), false)
 		if err != nil {
 			writeJSON(w, http.StatusNotFound, JD{"error": "not found"})
 			return
@@ -254,7 +253,7 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
 			return
 		}
-		if user.Username != link.CreatedBy {
+		if user.ID != link.CreatedBy {
 			writeJSON(w, http.StatusForbidden, JD{"error": "permission denied"})
 			return
 		}
@@ -279,7 +278,7 @@ func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 
 		decodedID := h.Codec.Decode(encodedID)
 
-		link, err := h.Store.RetrieveLink(r.Context(), uint(decodedID))
+		link, err := h.Store.RetrieveLink(r.Context(), int64(decodedID), false)
 		if err != nil {
 			writeJSON(w, http.StatusNotFound, JD{"error": "not found"})
 			return
@@ -290,7 +289,7 @@ func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
 			return
 		}
-		if user.Username != link.CreatedBy {
+		if user.ID != link.CreatedBy {
 			writeJSON(w, http.StatusForbidden, JD{"error": "permission denied"})
 			return
 		}
@@ -394,7 +393,7 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 				writeJSON(w, http.StatusBadRequest, JD{"error": validityErr.Error()})
 				return
 			}
-			if err := h.Store.UpdatePassword(r.Context(), user.Username, data.Password); err != nil {
+			if err := h.Store.UpdatePassword(r.Context(), user.ID, data.Password); err != nil {
 				writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 				return
 			}
@@ -423,7 +422,7 @@ func (h *Handler) UserDelete() http.HandlerFunc {
 			return
 		}
 
-		if err := h.Store.DeleteUser(r.Context(), user.Username); err != nil {
+		if err := h.Store.DeleteUser(r.Context(), user.ID); err != nil {
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}

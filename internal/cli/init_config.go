@@ -34,6 +34,13 @@ func InitializeConfigFile(cfgPath string) error {
 		if err != nil {
 			return ErrAborted
 		}
+
+		conf.Database.ExtraArgs = map[string]string{
+			"_busy_timeout": "5000",
+			"_foreign_keys": "on",
+			"_journal_mode": "WAL",
+			"_synchronous":  "NORMAL",
+		}
 	} else if conf.Database.Type == "postgresql" {
 		fmt.Println("Enter database connection details")
 

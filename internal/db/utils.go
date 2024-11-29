@@ -11,12 +11,12 @@ import (
 var validUsernameCharsRE = regexp.MustCompile("^[a-zA-Z0-9_]+$")
 
 func CheckUsernameValidity(username string) error {
-	if len(username) < 3 {
-		return errors.New("username is too short (minimum length: 3)")
+	if len(username) < 1 {
+		return errors.New("username is too short (minimum length: 1)")
 	}
 
-	if len(username) > 32 {
-		return errors.New("username is too long (maximum length: 32)")
+	if len(username) > 25 {
+		return errors.New("username is too long (maximum length: 25)")
 	}
 
 	if !validUsernameCharsRE.MatchString(username) {
@@ -29,6 +29,9 @@ func CheckUsernameValidity(username string) error {
 func CheckPasswordStrengthValidity(password string) error {
 	if len(password) < 6 {
 		return errors.New("password is too short (minimum length: 6)")
+	}
+	if len(password) > 72 {
+		return errors.New("password is too long (maximum length: 72)") // bcrypt
 	}
 
 	hasLetter := false

@@ -3,6 +3,10 @@ package db
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
+	"strconv"
+	"time"
 
 	_ "github.com/jackc/pgx/stdlib"
 	"github.com/jmoiron/sqlx"
@@ -11,70 +15,75 @@ import (
 	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 )
 
-type UserStore interface {
-	CreateUser(ctx context.Context, username string, password string) (*User, error)
-	RetrieveAllUsers(ctx context.Context) ([]User, error)
-	RetrieveUser(ctx context.Context, username string) (*User, error)
-	UpdateUsername(ctx context.Context, username, newUsername string) error
-	UpdatePassword(ctx context.Context, username, newPassword string) error
-	ToggleAdmin(ctx context.Context, username string) error
-	DeleteUser(ctx context.Context, username string) error
-}
-
-type LinkStore interface {
-	CreateLink(ctx context.Context, url, creatorUsername string) (*Link, error)
-	RetrieveLink(ctx context.Context, id uint) (*Link, error)
-	IncrementVisits(ctx context.Context, id uint, count uint) error
-	RetrieveLinkAndBumpVisits(ctx context.Context, id uint) (*Link, error)
-	DeleteLink(ctx context.Context, id uint) error
-	GetLinkCountForUser(ctx context.Context, username string) uint
-	RetrieveLinksForUser(ctx context.Context, username string, limit int, offset int) ([]Link, error)
-}
-
 type Store interface {
-	UserStore
-	LinkStore
-	Close()
+	CreateUser(ctx context.Context, username string, password string) (*User, error)
+	RetrieveAllUsers(ctx context.Context) ([]*User, error)
+	RetrieveUser(ctx context.Context, username string) (*User, error)
+	UpdateUsername(ctx context.Context, id int64, newUsername string) error
+	UpdatePassword(ctx context.Context, id int64, newPassword string) error
+	UpdateAdminStatus(ctx context.Context, id int64, isAdmin bool) error
+	DeleteUser(ctx context.Context, id int64) error
+
+	CreateLink(ctx context.Context, url string, userId int64) (*Link, error)
+	RetrieveLink(ctx context.Context, id int64, bumpVisit bool) (*Link, error)
+	IncrementVisits(ctx context.Context, deltas map[int64]int64) error
+	DeleteLink(ctx context.Context, id int64) error
+	RetrieveLinksForUser(ctx context.Context, userId int64, limit int64, offset int64) (int64, []*Link, error)
+
+	Close() error
 }
 
 func NewStore(conf *cfg.Config) (Store, error) {
 	if conf.Database.Type == "postgresql" {
-		url := fmt.Sprintf(
-			"%s://%s:%s@%s:%d/%s",
-			conf.Database.Type,
-			conf.Database.Username,
-			conf.Database.Password,
-			conf.Database.Host,
-			conf.Database.Port,
-			conf.Database.Name,
-		)
-		if len(conf.Database.ExtraArgs) > 0 {
-			sep := '?'
-			for k, v := range conf.Database.ExtraArgs {
-				url = fmt.Sprintf("%s%c%s=%s", url, sep, k, v)
-				sep = '&'
-			}
+		dsnURL := url.URL{
+			Scheme: conf.Database.Type,
+			User:   url.UserPassword(conf.Database.Username, conf.Database.Password),
+			Host:   net.JoinHostPort(conf.Database.Host, strconv.Itoa(int(conf.Database.Port))),
+			Path:   "/" + conf.Database.Name,
 		}
 
-		db, err := sqlx.Connect("pgx", url)
+		args := url.Values{}
+		for k, v := range conf.Database.ExtraArgs {
+			args.Set(k, v)
+		}
+		dsnURL.RawQuery = args.Encode()
+
+		db, err := sqlx.Connect("pgx", dsnURL.String())
 		if err != nil {
 			return nil, err
 		}
+		db.SetMaxOpenConns(10)
+		db.SetMaxIdleConns(5)
+		db.SetConnMaxLifetime(30 * time.Minute)
 
-		db.MustExec(postgresSetupSQL)
+		db.MustExec(postgresSchema)
 
-		return &PostgresStore{db}, nil
+		return &StoreImpl{db}, nil
 	}
 
 	if conf.Database.Type == "sqlite3" {
-		db, err := sqlx.Connect("sqlite3", conf.Database.Name)
+		args := url.Values{}
+		for k, v := range conf.Database.ExtraArgs {
+			args.Set(k, v)
+		}
+
+		sqliteURL := url.URL{
+			Scheme:   "file",
+			Opaque:   (&url.URL{Path: conf.Database.Name}).EscapedPath(),
+			RawQuery: args.Encode(),
+		}
+
+		db, err := sqlx.Connect("sqlite3", sqliteURL.String())
 		if err != nil {
 			return nil, err
 		}
+		db.SetMaxOpenConns(1)
+		db.SetMaxIdleConns(1)
+		db.SetConnMaxLifetime(0)
 
-		db.MustExec(sqliteSetupSQL)
+		db.MustExec(sqliteSchema)
 
-		return &SqliteStore{PostgresStore{db}}, nil
+		return &StoreImpl{db}, nil
 	}
 
 	return nil, fmt.Errorf("unsupported database type '%s'", conf.Database.Type)

@@ -4,6 +4,8 @@
 bin
 tmp
 *.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 *.yaml
 *.yml
 .air.toml

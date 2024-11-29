@@ -111,7 +111,7 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 			return nil
 		}
 
-		if err = store.UpdatePassword(ctx, user.Username, newPassword); err != nil {
+		if err = store.UpdatePassword(ctx, user.ID, newPassword); err != nil {
 			return err
 		}
 
@@ -130,7 +130,7 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 		}
 
 		oldUsername := user.Username
-		if err := store.UpdateUsername(ctx, user.Username, newUsername); err != nil {
+		if err := store.UpdateUsername(ctx, user.ID, newUsername); err != nil {
 			return err
 		}
 
@@ -146,7 +146,7 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 			return nil
 		}
 
-		if err := store.ToggleAdmin(ctx, user.Username); err != nil {
+		if err := store.UpdateAdminStatus(ctx, user.ID, !user.IsAdmin); err != nil {
 			return err
 		}
 
@@ -189,7 +189,7 @@ func DeleteUser(ctx context.Context, cfgPath string, username string) error {
 		return ErrAborted
 	}
 
-	if err = store.DeleteUser(ctx, user.Username); err != nil {
+	if err = store.DeleteUser(ctx, user.ID); err != nil {
 		return fmt.Errorf("failed to delete user %s", user.Username)
 	}
 

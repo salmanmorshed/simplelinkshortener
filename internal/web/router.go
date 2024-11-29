@@ -39,7 +39,6 @@ func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, code
 
 	return func() error {
 		address := fmt.Sprintf("%s:%d", conf.Server.Host, conf.Server.Port)
-		fmt.Println("Serving server at:", address)
 
 		srv := &http.Server{
 			Addr:              address,
@@ -52,6 +51,7 @@ func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, code
 		}
 
 		if !conf.Server.UseTLS {
+			fmt.Println("Serving server at:", GetBaseURL(conf))
 			return srv.ListenAndServe()
 		}
 		return srv.ListenAndServeTLS(conf.Server.TLSCertificate, conf.Server.TLSPrivateKey)
@@ -65,11 +65,7 @@ func setupLinkCache(ctx context.Context, conf *cfg.Config, store db.Store) *link
 	return newLinkCache(
 		ctx,
 		cacheConfig{
-			Capacity: conf.Server.CacheCapacity,
-			FlushFunc: func(flushCtx context.Context, hits map[uint]uint) {
-				for key, val := range hits {
-					store.IncrementVisits(flushCtx, key, val) // TODO: optimize SQL for batch
-				}
-			},
+			Capacity:  conf.Server.CacheCapacity,
+			FlushFunc: store.IncrementVisits,
 		})
 }

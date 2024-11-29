@@ -9,7 +9,7 @@ import (
 
 var CacheWG sync.WaitGroup
 
-type cacheFlushFunc func(ctx context.Context, hits map[uint]uint)
+type cacheFlushFunc func(ctx context.Context, hits map[int64]int64) error
 
 type cacheConfig struct {
 	Capacity   int
@@ -21,7 +21,7 @@ type cacheConfig struct {
 type cacheEntry struct {
 	key     string
 	url     string
-	dbId    uint
+	dbId    int64
 	expires time.Time
 }
 
@@ -30,7 +30,7 @@ type linkCache struct {
 
 	entries map[string]*list.Element
 	lru     *list.List
-	visits  map[uint]uint
+	visits  map[int64]int64
 
 	mu sync.Mutex
 }
@@ -50,7 +50,7 @@ func newLinkCache(ctx context.Context, cfg cacheConfig) *linkCache {
 		cfg:     cfg,
 		entries: make(map[string]*list.Element),
 		lru:     list.New(),
-		visits:  make(map[uint]uint),
+		visits:  make(map[int64]int64),
 	}
 
 	CacheWG.Add(1)
@@ -76,7 +76,7 @@ func (c *linkCache) Get(key string) (url string, ok bool) {
 	return e.url, true
 }
 
-func (c *linkCache) Set(key string, linkID uint, url string) {
+func (c *linkCache) Set(key string, linkID int64, url string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -133,10 +133,10 @@ func (c *linkCache) flush() {
 		return
 	}
 	batch := c.visits
-	c.visits = make(map[uint]uint)
+	c.visits = make(map[int64]int64)
 	c.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c.cfg.FlushFunc(ctx, batch)
+	_ = c.cfg.FlushFunc(ctx, batch) // TODO: log flush fail warning
 }
