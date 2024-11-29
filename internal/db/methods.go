@@ -15,6 +15,12 @@ type StoreImpl struct {
 	db *sqlx.DB
 }
 
+type UsernameTakenError string
+
+func (e UsernameTakenError) Error() string {
+	return fmt.Sprintf("%s is already taken", string(e))
+}
+
 func (s StoreImpl) CreateUser(ctx context.Context, username string, password string) (*User, error) { // TODO: extract hashing
 	hashedBytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -27,7 +33,7 @@ func (s StoreImpl) CreateUser(ctx context.Context, username string, password str
 	var user User
 	err = s.db.GetContext(ctx, &user, q, username, string(hashedBytes))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%s is already taken", username)
+		return nil, UsernameTakenError(username)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to create new user: %w", err)
@@ -56,9 +62,16 @@ func (s StoreImpl) RetrieveUser(ctx context.Context, username string) (*User, er
 
 func (s StoreImpl) UpdateUsername(ctx context.Context, id int64, newUsername string) error {
 	q := s.db.Rebind("UPDATE users SET username = ? WHERE id = ?")
-	_, err := s.db.ExecContext(ctx, q, newUsername, id)
+	result, err := s.db.ExecContext(ctx, q, newUsername, id)
 	if err != nil {
 		return fmt.Errorf("failed to update username: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check updated username rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("user %d not found: %w", id, sql.ErrNoRows)
 	}
 	return nil
 }
@@ -69,27 +82,48 @@ func (s StoreImpl) UpdatePassword(ctx context.Context, id int64, newPassword str
 		return fmt.Errorf("failed to hash password: %w", err)
 	}
 	q := s.db.Rebind("UPDATE users SET password_hash = ? WHERE id = ?")
-	_, err = s.db.ExecContext(ctx, q, string(hashedBytes), id)
+	result, err := s.db.ExecContext(ctx, q, string(hashedBytes), id)
 	if err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check updated password rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("user %d not found: %w", id, sql.ErrNoRows)
 	}
 	return nil
 }
 
 func (s StoreImpl) UpdateAdminStatus(ctx context.Context, id int64, isAdmin bool) error {
 	q := s.db.Rebind("UPDATE users SET is_admin = ? WHERE id = ?")
-	_, err := s.db.ExecContext(ctx, q, isAdmin, id)
+	result, err := s.db.ExecContext(ctx, q, isAdmin, id)
 	if err != nil {
 		return fmt.Errorf("failed to update admin status: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check updated admin status rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("user %d not found: %w", id, sql.ErrNoRows)
 	}
 	return nil
 }
 
 func (s StoreImpl) DeleteUser(ctx context.Context, id int64) error {
 	q := s.db.Rebind("DELETE from users WHERE id = ?")
-	_, err := s.db.ExecContext(ctx, q, id)
+	result, err := s.db.ExecContext(ctx, q, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete user: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check deleted user rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("user %d not found: %w", id, sql.ErrNoRows)
 	}
 	return nil
 }
@@ -144,9 +178,16 @@ func (s StoreImpl) IncrementVisits(ctx context.Context, deltas map[int64]int64) 
 }
 
 func (s StoreImpl) DeleteLink(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx, s.db.Rebind("DELETE from links WHERE id = ?"), id)
+	result, err := s.db.ExecContext(ctx, s.db.Rebind("DELETE from links WHERE id = ?"), id)
 	if err != nil {
 		return fmt.Errorf("failed to delete link: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check deleted link rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("link %d not found: %w", id, sql.ErrNoRows)
 	}
 	return nil
 }

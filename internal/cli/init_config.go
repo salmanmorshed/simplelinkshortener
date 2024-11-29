@@ -68,7 +68,7 @@ func InitializeConfigFile(cfgPath string) error {
 			return ErrAborted
 		}
 		if PortVal, err = strconv.ParseUint(PortStr, 10, 16); err != nil {
-			return err
+			return fmt.Errorf("invalid port: %w", err)
 		}
 		conf.Database.Port = uint16(PortVal)
 

@@ -3,6 +3,7 @@ package web
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -205,7 +206,11 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 			URL string `json:"url"`
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
-		if err := json.NewDecoder(r.Body).Decode(&data); err != nil || data.URL == "" {
+		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
+			return
+		}
+		if data.URL == "" {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "url is required"})
 			return
 		}
@@ -336,7 +341,11 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 			Password string `json:"password"`
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
-		if err := json.NewDecoder(r.Body).Decode(&data); err != nil || data.Username == "" || data.Password == "" {
+		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
+			return
+		}
+		if data.Username == "" || data.Password == "" {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "missing required fields"})
 			return
 		}
@@ -352,6 +361,11 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 		}
 
 		user, err := h.Store.CreateUser(r.Context(), data.Username, data.Password)
+		var taken db.UsernameTakenError
+		if errors.As(err, &taken) {
+			writeJSON(w, http.StatusConflict, JD{"error": err.Error()})
+			return
+		}
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
@@ -384,7 +398,7 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-			writeJSON(w, http.StatusBadRequest, JD{"error": "internal error"})
+			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
 			return
 		}
 

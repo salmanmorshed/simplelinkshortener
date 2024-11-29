@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/manifoldco/promptui"
@@ -51,8 +52,12 @@ func AddUser(ctx context.Context, cfgPath string, username string) error {
 	}
 
 	newUser, err := store.CreateUser(ctx, username, password)
-	if err != nil {
+	var taken db.UsernameTakenError
+	if errors.As(err, &taken) {
 		return err
+	}
+	if err != nil {
+		return fmt.Errorf("failed to create user: %w", err)
 	}
 
 	fmt.Println("Created new user:", newUser.Username)
@@ -80,7 +85,7 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 		user, err = store.RetrieveUser(ctx, username)
 	}
 	if err != nil {
-		return nil
+		return err
 	}
 
 	var toggleAdminLabel string
@@ -190,7 +195,7 @@ func DeleteUser(ctx context.Context, cfgPath string, username string) error {
 	}
 
 	if err = store.DeleteUser(ctx, user.ID); err != nil {
-		return fmt.Errorf("failed to delete user %s", user.Username)
+		return fmt.Errorf("failed to delete user %s: %w", user.Username, err)
 	}
 
 	fmt.Println("Deleted user", user.Username)

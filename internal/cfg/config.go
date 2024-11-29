@@ -49,19 +49,19 @@ func LoadConfigFromFile(configPath string) (*Config, error) {
 
 	cleanedConfigPath, err := filepath.Abs(filepath.Clean(configPath))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to resolve config path: %w", err)
 	}
 
 	file, err := os.Open(configPath)
 	if err != nil {
-		return nil, fmt.Errorf("can not open file: %s", cleanedConfigPath)
+		return nil, fmt.Errorf("can not open file %s: %w", cleanedConfigPath, err)
 	}
 	defer func() { _ = file.Close() }()
 
 	var conf *Config
 	decoder := yaml.NewDecoder(file)
 	if err = decoder.Decode(&conf); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to decode config file: %w", err)
 	}
 
 	if err = validateConfigValues(conf); err != nil {
@@ -76,19 +76,21 @@ func WriteConfigToFile(configPath string, conf *Config) error {
 
 	cleanedConfigPath, err := filepath.Abs(filepath.Clean(configPath))
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to resolve config path: %w", err)
 	}
 
 	file, err := os.OpenFile(cleanedConfigPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to open config file %s: %w", cleanedConfigPath, err)
 	}
 	defer func() { _ = file.Close() }()
 
 	encoder := yaml.NewEncoder(file)
-	defer func() { _ = encoder.Close() }()
 	if err := encoder.Encode(conf); err != nil {
-		return err
+		return fmt.Errorf("failed to encode config file: %w", err)
+	}
+	if err := encoder.Close(); err != nil {
+		return fmt.Errorf("failed to close config encoder: %w", err)
 	}
 
 	return nil

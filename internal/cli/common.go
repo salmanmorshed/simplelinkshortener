@@ -15,7 +15,7 @@ var ErrAborted = errors.New("aborted")
 func showUserSelection(ctx context.Context, store db.Store, prompt string) (*db.User, error) {
 	users, err := store.RetrieveAllUsers(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch users")
+		return nil, fmt.Errorf("failed to fetch users: %w", err)
 	}
 
 	usernames := make([]string, len(users))
@@ -29,12 +29,12 @@ func showUserSelection(ctx context.Context, store db.Store, prompt string) (*db.
 	}
 	_, username, err := prompt1.Run()
 	if err != nil {
-		return nil, fmt.Errorf("user selection failed")
+		return nil, ErrAborted
 	}
 
 	user, err := store.RetrieveUser(ctx, username)
 	if err != nil {
-		return nil, fmt.Errorf("failed to find user %s", username)
+		return nil, fmt.Errorf("failed to find user %s: %w", username, err)
 	}
 
 	return user, nil

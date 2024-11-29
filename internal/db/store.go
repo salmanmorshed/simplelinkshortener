@@ -50,7 +50,7 @@ func NewStore(conf *cfg.Config) (Store, error) {
 
 		db, err := sqlx.Connect("pgx", dsnURL.String())
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to connect to postgresql: %w", err)
 		}
 		db.SetMaxOpenConns(10)
 		db.SetMaxIdleConns(5)
@@ -75,7 +75,7 @@ func NewStore(conf *cfg.Config) (Store, error) {
 
 		db, err := sqlx.Connect("sqlite3", sqliteURL.String())
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to connect to sqlite3: %w", err)
 		}
 		db.SetMaxOpenConns(1)
 		db.SetMaxIdleConns(1)
