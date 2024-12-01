@@ -253,7 +253,7 @@
                     if (["disabled", "hidden", "required", "selected", "multiple", "readonly"].includes(key)) {
                         element.toggleAttribute(key, value);
                     } else if (["checked", "value"].includes(key)) {
-                        element[key] = value;
+                        element[key] = Boolean(value);
                     } else {
                         element.setAttribute(key, value);
                     }
@@ -534,7 +534,9 @@
 
                 state.notice = `Created: ${result.short_url}`;
 
-                await loadLinks();
+                state.links.unshift(result);
+                state.links.pop();
+                state.total++;
             } catch (error) {
                 state.error = error.message;
             } finally {

@@ -233,7 +233,13 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusCreated, JD{"short_url": fmt.Sprintf("%s/%s", GetBaseURL(h.Conf), encodedID)})
+		writeJSON(w, http.StatusCreated, JD{
+			"id":         encodedID,
+			"url":        link.URL,
+			"short_url":  fmt.Sprintf("%s/%s", GetBaseURL(h.Conf), encodedID),
+			"visits":     link.Visits,
+			"created_at": link.CreatedAt,
+		})
 	}
 }
 
