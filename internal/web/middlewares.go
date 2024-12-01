@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
 )
@@ -79,6 +81,33 @@ func AdminFilterMiddleware() Middleware {
 			}
 
 			next(w, r)
+		}
+	}
+}
+
+type wrappedResponseWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *wrappedResponseWriter) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func LoggingMiddleware() Middleware {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			rec := &wrappedResponseWriter{ResponseWriter: w, status: http.StatusOK} // default OK
+			start := time.Now()
+			next(rec, r)
+			slog.Info("Request",
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", rec.status,
+				"from", r.RemoteAddr,
+				"delay", time.Since(start),
+			)
 		}
 	}
 }

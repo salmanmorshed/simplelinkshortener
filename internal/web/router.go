@@ -15,7 +15,10 @@ import (
 func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, codec *intstrcodec.Codec) func() error {
 	handler := Handler{conf, store, codec}
 
-	apiCommon := chainMiddleware(CORSMiddleware(conf.Server.CORSOrigins))
+	apiCommon := LoggingMiddleware()
+	if conf.Server.UseCORS {
+		apiCommon = chainMiddleware(apiCommon, CORSMiddleware(conf.Server.CORSOrigins))
+	}
 	authedOnly := chainMiddleware(apiCommon, BasicAuthMiddleware(store))
 	adminOnly := chainMiddleware(authedOnly, AdminFilterMiddleware())
 
