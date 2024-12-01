@@ -3,6 +3,7 @@ package web
 import (
 	"container/list"
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -138,5 +139,7 @@ func (c *linkCache) flush() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = c.cfg.FlushFunc(ctx, batch) // TODO: log flush fail warning
+	if err := c.cfg.FlushFunc(ctx, batch); err != nil {
+		slog.Error("cache flush failed", "err", err, "links", len(batch))
+	}
 }

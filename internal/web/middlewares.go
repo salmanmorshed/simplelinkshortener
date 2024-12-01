@@ -101,7 +101,7 @@ func LoggingMiddleware() Middleware {
 			rec := &wrappedResponseWriter{ResponseWriter: w, status: http.StatusOK} // default OK
 			start := time.Now()
 			next(rec, r)
-			slog.Info("Request",
+			slog.Info("request",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"status", rec.status,

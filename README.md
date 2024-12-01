@@ -53,7 +53,11 @@ HTTP/1.1 201 Created
 Content-Type: application/json
 
 {
-  "short_url": "https://short.dev/abcde"
+  "id": "abcde",
+  "short_url":  "https://short.dev/abcde",
+  "url": "https://example.com",
+  "visits": 5,
+  "created_at": "2023-04-20T06:09:00Z"
 }
 ```
 
@@ -76,11 +80,15 @@ Content-Type: application/json
 ```
 
 **Response:**
-```json
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
 {
   "results": [
     {
       "id": "abcde",
+			"short_url":  "https://short.dev/abcde",
       "url": "https://example.com",
       "visits": 5,
       "created_at": "2023-04-20T06:09:00Z"
@@ -88,8 +96,7 @@ Content-Type: application/json
   ],
   "total": 1,
   "limit": 10,
-  "offset": 0,
-  "prefix": "https://short.dev"
+  "offset": 0
 }
 ```
 

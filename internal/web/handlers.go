@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -40,7 +41,7 @@ func (h *Handler) OpenHomePage() http.HandlerFunc {
 func (h *Handler) OpenShortLink(cache *linkCache) http.HandlerFunc {
 	if h.Conf.Server.UseCache {
 		if cache == nil {
-			// TODO: log fallback
+			slog.Warn("cache enabled but unavailable, falling back to nocache mode")
 			goto nocache
 		}
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -90,13 +91,12 @@ nocache:
 
 type JD map[string]any
 
-func writeJSON(w http.ResponseWriter, status int, data JD) error {
+func writeJSON(w http.ResponseWriter, status int, data JD) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		return fmt.Errorf("failed to write json: %w", err)
+		slog.Error("failed to write json", "err", err)
 	}
-	return nil
 }
 
 func (h *Handler) APIVersion() http.HandlerFunc {
@@ -168,6 +168,7 @@ func (h *Handler) LinkList() http.HandlerFunc {
 
 		totalLinkCount, links, err := h.Store.RetrieveLinksForUser(r.Context(), user.ID, limit, offset)
 		if err != nil {
+			slog.Error("failed to list links", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}
@@ -205,7 +206,6 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 		var data struct {
 			URL string `json:"url"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
 			return
@@ -223,6 +223,7 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 
 		link, err := h.Store.CreateLink(r.Context(), data.URL, user.ID)
 		if err != nil {
+			slog.Error("failed to create link", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}
@@ -306,6 +307,7 @@ func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 		}
 
 		if err := h.Store.DeleteLink(r.Context(), link.ID); err != nil {
+			slog.Error("failed to delete link", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}
@@ -322,6 +324,7 @@ func (h *Handler) UserList() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		users, err := h.Store.RetrieveAllUsers(r.Context())
 		if err != nil {
+			slog.Error("failed to list users", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}
@@ -346,7 +349,6 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 			Username string `json:"username"`
 			Password string `json:"password"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
 			return
@@ -373,6 +375,7 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 			return
 		}
 		if err != nil {
+			slog.Error("failed to create user", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}
@@ -402,7 +405,6 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 			goto respondWithUserDetails
 		}
 
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
 			return
@@ -414,6 +416,7 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 				return
 			}
 			if err := h.Store.UpdatePassword(r.Context(), user.ID, data.Password); err != nil {
+				slog.Error("failed to update password", "err", err)
 				writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 				return
 			}
@@ -443,6 +446,7 @@ func (h *Handler) UserDelete() http.HandlerFunc {
 		}
 
 		if err := h.Store.DeleteUser(r.Context(), user.ID); err != nil {
+			slog.Error("failed to delete user", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 			return
 		}

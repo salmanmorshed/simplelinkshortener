@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,7 +15,21 @@ import (
 	cliActions "github.com/salmanmorshed/simplelinkshortener/internal/cli"
 )
 
+func setupLogger() {
+	level := slog.LevelInfo
+	switch os.Getenv("LOG_LEVEL") {
+	case "DEBUG", "debug":
+		level = slog.LevelDebug
+	case "WARN", "warn", "warning":
+		level = slog.LevelWarn
+	case "ERROR", "error":
+		level = slog.LevelError
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
+}
+
 func main() {
+	setupLogger()
 	app := &cli.App{
 		Usage:     "Create a personal link shortening service",
 		ArgsUsage: " ",

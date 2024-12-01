@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -45,19 +46,20 @@ func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, code
 
 		srv := &http.Server{
 			Addr:              address,
-			Handler:           mux,
+			MaxHeaderBytes:    8 << 10,
+			Handler:           http.MaxBytesHandler(mux, 4<<10),
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       10 * time.Second,
 			WriteTimeout:      10 * time.Second,
 			IdleTimeout:       60 * time.Second,
-			MaxHeaderBytes:    8 << 10,
 		}
 
-		if !conf.Server.UseTLS {
-			fmt.Println("Serving server at:", GetBaseURL(conf))
-			return srv.ListenAndServe()
+		slog.Info("serving", "addr", address, "tls", conf.Server.UseTLS)
+		defer slog.Info("stopped")
+		if conf.Server.UseTLS {
+			return srv.ListenAndServeTLS(conf.Server.TLSCertificate, conf.Server.TLSPrivateKey)
 		}
-		return srv.ListenAndServeTLS(conf.Server.TLSCertificate, conf.Server.TLSPrivateKey)
+		return srv.ListenAndServe()
 	}
 }
 
