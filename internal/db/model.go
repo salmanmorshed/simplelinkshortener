@@ -19,6 +19,12 @@ type User struct {
 	CreatedAt    time.Time `db:"created_at"`
 }
 
+type Token struct {
+	Token     string    `db:"token"`
+	UserID    int64     `db:"user_id"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
 const postgresSchema = `
 CREATE TABLE IF NOT EXISTS users (
 	id BIGSERIAL PRIMARY KEY,
@@ -34,7 +40,13 @@ CREATE TABLE IF NOT EXISTS links (
 	created_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS tokens (
+	token TEXT PRIMARY KEY,
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_links_created_by ON links (created_by);
+CREATE INDEX IF NOT EXISTS idx_tokens_user_id ON tokens (user_id);
 `
 
 const sqliteSchema = `
@@ -52,5 +64,11 @@ CREATE TABLE IF NOT EXISTS links (
 	created_by BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS tokens (
+	token TEXT PRIMARY KEY,
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_links_created_by ON links (created_by);
+CREATE INDEX IF NOT EXISTS idx_tokens_user_id ON tokens (user_id);
 `

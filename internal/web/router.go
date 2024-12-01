@@ -20,7 +20,7 @@ func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, code
 	if conf.Server.UseCORS {
 		apiCommon = chainMiddleware(apiCommon, CORSMiddleware(conf.Server.CORSOrigins))
 	}
-	authedOnly := chainMiddleware(apiCommon, BasicAuthMiddleware(store))
+	authedOnly := chainMiddleware(apiCommon, TokenAuthMiddleware(store), BasicAuthMiddleware(store))
 	adminOnly := chainMiddleware(authedOnly, AdminFilterMiddleware())
 
 	mux := http.NewServeMux()
@@ -30,6 +30,9 @@ func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, code
 	mux.HandleFunc("GET /{id}", handler.OpenShortLink(cache))
 
 	mux.HandleFunc("GET /api", apiCommon(handler.APIVersion()))
+	mux.HandleFunc("POST /api/login", apiCommon(handler.Login()))
+	mux.HandleFunc("POST /api/logout", authedOnly(handler.Logout()))
+
 	mux.HandleFunc("GET /api/links", authedOnly(handler.LinkList()))
 	mux.HandleFunc("POST /api/links", authedOnly(handler.LinkCreate()))
 	mux.HandleFunc("GET /api/links/{id}", authedOnly(handler.LinkDetails()))

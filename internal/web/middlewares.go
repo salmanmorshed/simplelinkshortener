@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
@@ -44,16 +45,46 @@ func CORSMiddleware(allowedOrigins []string) Middleware {
 	}
 }
 
-type ctxUserKey struct{}
+type ctxAuthState struct {
+	User   *db.User
+	Scheme string
+}
+
+type ctxAuthStateKey struct{}
+
+func TokenAuthMiddleware(store db.Store) Middleware {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			header := r.Header.Get("Authorization")
+			if !strings.HasPrefix(header, "Bearer ") {
+				next(w, r)
+				return
+			}
+			token := strings.TrimPrefix(header, "Bearer ")
+			if token == "" {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="Restricted"`)
+				writeJSON(w, http.StatusUnauthorized, JD{"error": "invalid authentication credentials"})
+				return
+			}
+			user, err := store.RetrieveUserByToken(r.Context(), token)
+			if err != nil {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="Restricted"`)
+				writeJSON(w, http.StatusUnauthorized, JD{"error": "invalid authentication credentials"})
+				return
+			}
+			state := &ctxAuthState{User: user, Scheme: "bearer"}
+			ctx := context.WithValue(r.Context(), ctxAuthStateKey{}, state)
+			next(w, r.WithContext(ctx))
+		}
+	}
+}
 
 func BasicAuthMiddleware(store db.Store) Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			username, password, hasAuth := r.BasicAuth()
-
 			if !hasAuth {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				writeJSON(w, http.StatusUnauthorized, JD{"error": "missing authentication credentials"})
+				next(w, r)
 				return
 			}
 
@@ -64,7 +95,8 @@ func BasicAuthMiddleware(store db.Store) Middleware {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), ctxUserKey{}, user)
+			state := &ctxAuthState{User: user, Scheme: "basic"}
+			ctx := context.WithValue(r.Context(), ctxAuthStateKey{}, state)
 			next(w, r.WithContext(ctx))
 		}
 	}
@@ -73,9 +105,8 @@ func BasicAuthMiddleware(store db.Store) Middleware {
 func AdminFilterMiddleware() Middleware {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			user, ok := r.Context().Value(ctxUserKey{}).(*db.User)
-
-			if !ok || !user.IsAdmin {
+			state, ok := r.Context().Value(ctxAuthStateKey{}).(*ctxAuthState)
+			if !ok || state == nil || state.User == nil || !state.User.IsAdmin {
 				writeJSON(w, http.StatusForbidden, JD{"error": "user is not admin"})
 				return
 			}

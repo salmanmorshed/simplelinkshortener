@@ -30,6 +30,11 @@ type Store interface {
 	DeleteLink(ctx context.Context, id int64) error
 	RetrieveLinksForUser(ctx context.Context, userId int64, limit int64, offset int64) (int64, []*Link, error)
 
+	CreateToken(ctx context.Context, token string, userId int64) (*Token, error)
+	RetrieveAllTokens(ctx context.Context, userId int64) ([]*Token, error)
+	DeleteTokens(ctx context.Context, tokens []string) error
+	RetrieveUserByToken(ctx context.Context, token string) (*User, error)
+
 	Close() error
 }
 

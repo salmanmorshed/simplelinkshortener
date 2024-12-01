@@ -26,10 +26,10 @@ func (s StoreImpl) CreateUser(ctx context.Context, username string, password str
 	if err != nil {
 		return nil, fmt.Errorf("failed to hash password: %w", err)
 	}
-	q := s.db.Rebind(
-		`INSERT INTO users (username, password_hash) VALUES (?, ?)
-		ON CONFLICT (username) DO NOTHING RETURNING *`,
-	)
+	q := s.db.Rebind(`
+		INSERT INTO users (username, password_hash) VALUES (?, ?)
+		ON CONFLICT (username) DO NOTHING RETURNING *
+	`)
 	var user User
 	err = s.db.GetContext(ctx, &user, q, username, string(hashedBytes))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -130,7 +130,7 @@ func (s StoreImpl) DeleteUser(ctx context.Context, id int64) error {
 
 func (s StoreImpl) CreateLink(ctx context.Context, url string, userId int64) (*Link, error) {
 	var link Link
-	q := s.db.Rebind(`INSERT INTO links (url, created_by) VALUES (?, ?) RETURNING *`)
+	q := s.db.Rebind("INSERT INTO links (url, created_by) VALUES (?, ?) RETURNING *")
 	err := s.db.GetContext(ctx, &link, q, url, userId)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create new link: %w", err)
@@ -195,10 +195,10 @@ func (s StoreImpl) DeleteLink(ctx context.Context, id int64) error {
 func (s StoreImpl) RetrieveLinksForUser(ctx context.Context, userId int64, limit int64, offset int64) (int64, []*Link, error) {
 	var count int64
 	links := make([]*Link, limit)
-	q := s.db.Rebind(
-		`SELECT id, url, visits, created_by, created_at, COUNT(*) OVER () AS total
-		FROM links WHERE created_by = ? ORDER BY id LIMIT ? OFFSET ?`,
-	)
+	q := s.db.Rebind(`
+		SELECT id, url, visits, created_by, created_at, COUNT(*) OVER () AS total
+		FROM links WHERE created_by = ? ORDER BY id LIMIT ? OFFSET ?
+	`)
 	err := s.db.SelectContext(ctx, &links, q, userId, limit, offset)
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed to fetch links: %w", err)
@@ -212,6 +212,62 @@ func (s StoreImpl) RetrieveLinksForUser(ctx context.Context, userId int64, limit
 		}
 	}
 	return count, links, nil
+}
+
+func (s StoreImpl) CreateToken(ctx context.Context, token string, userId int64) (*Token, error) {
+	var t Token
+	q := s.db.Rebind("INSERT INTO tokens (token, user_id) VALUES (?, ?) RETURNING *")
+	err := s.db.GetContext(ctx, &t, q, token, userId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create token: %w", err)
+	}
+	return &t, nil
+}
+
+func (s StoreImpl) RetrieveAllTokens(ctx context.Context, userId int64) ([]*Token, error) {
+	var tokens []*Token
+	q := s.db.Rebind("SELECT * FROM tokens WHERE user_id = ? ORDER BY created_at DESC")
+	err := s.db.SelectContext(ctx, &tokens, q, userId)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve tokens: %w", err)
+	}
+	return tokens, nil
+}
+
+func (s StoreImpl) DeleteTokens(ctx context.Context, tokens []string) error {
+	if len(tokens) == 0 {
+		return nil
+	}
+	q, args, err := sqlx.In("DELETE FROM tokens WHERE token IN (?)", tokens)
+	if err != nil {
+		return fmt.Errorf("failed to build delete tokens query: %w", err)
+	}
+	result, err := s.db.ExecContext(ctx, s.db.Rebind(q), args...)
+	if err != nil {
+		return fmt.Errorf("failed to delete tokens: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check deleted token rows: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("tokens not found: %w", sql.ErrNoRows)
+	}
+	return nil
+}
+
+func (s StoreImpl) RetrieveUserByToken(ctx context.Context, token string) (*User, error) {
+	var user User
+	q := s.db.Rebind(`
+		SELECT u.* FROM users u
+		INNER JOIN tokens t ON t.user_id = u.id
+		WHERE t.token = ?
+	`)
+	err := s.db.GetContext(ctx, &user, q, token)
+	if err != nil {
+		return nil, fmt.Errorf("failed to retrieve user by token: %w", err)
+	}
+	return &user, nil
 }
 
 func (s StoreImpl) Close() error {

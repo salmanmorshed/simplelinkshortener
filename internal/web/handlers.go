@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/salmanmorshed/intstrcodec"
 
@@ -105,6 +106,86 @@ func (h *Handler) APIVersion() http.HandlerFunc {
 	}
 }
 
+func (h *Handler) Login() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var data struct {
+			Username string `json:"username"`
+			Password string `json:"password"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+			writeJSON(w, http.StatusBadRequest, JD{"error": "invalid request body"})
+			return
+		}
+		if data.Username == "" || data.Password == "" {
+			writeJSON(w, http.StatusBadRequest, JD{"error": "missing required fields"})
+			return
+		}
+
+		user, err := h.Store.RetrieveUser(r.Context(), data.Username)
+		if err != nil || !db.VerifyPassword(user.PasswordHash, data.Password) {
+			writeJSON(w, http.StatusUnauthorized, JD{"error": "incorrect username and/or password"})
+			return
+		}
+
+		tokenStr, err := generateRandomString(32)
+		if err != nil {
+			slog.Error("failed to generate token string", "err", err)
+			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+			return
+		}
+
+		token, err := h.Store.CreateToken(r.Context(), tokenStr, user.ID)
+		if err != nil {
+			slog.Error("failed to create token", "err", err)
+			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+			return
+		}
+
+		writeJSON(w, http.StatusCreated, JD{"token": token.Token})
+	}
+}
+
+func (h *Handler) Logout() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		authState, ok := r.Context().Value(ctxAuthStateKey{}).(*ctxAuthState)
+		if !ok || authState == nil || authState.User == nil {
+			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
+			return
+		}
+
+		var tokens []string
+		if r.URL.Query().Get("all") == "true" {
+			userTokens, err := h.Store.RetrieveAllTokens(r.Context(), authState.User.ID)
+			if err != nil {
+				slog.Error("failed to list tokens", "err", err)
+				writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+				return
+			}
+			tokens = make([]string, len(userTokens))
+			for i, userToken := range userTokens {
+				tokens[i] = userToken.Token
+			}
+		} else {
+			if authState.Scheme != "bearer" {
+				writeJSON(w, http.StatusBadRequest, JD{"error": "bearer token required"})
+				return
+			}
+			token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if token != "" {
+				tokens = append(tokens, token)
+			}
+		}
+
+		if err := h.Store.DeleteTokens(r.Context(), tokens); err != nil {
+			slog.Error("failed to delete tokens", "err", err)
+			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+			return
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 func defaultQuery(r *http.Request, key, defaultValue string) string {
 	if values, ok := r.URL.Query()[key]; ok && len(values) > 0 {
 		return values[0]
@@ -112,37 +193,19 @@ func defaultQuery(r *http.Request, key, defaultValue string) string {
 	return defaultValue
 }
 
-func GetBaseURL(conf *cfg.Config) string {
-	if conf.URLPrefix != "" {
-		return conf.URLPrefix
+func getUserOrRestrict(w http.ResponseWriter, r *http.Request) *db.User {
+	authState, ok := r.Context().Value(ctxAuthStateKey{}).(*ctxAuthState)
+	if ok && authState != nil && authState.User != nil {
+		return authState.User
 	}
-	scheme := "http"
-	portSuffix := ""
-	if conf.Server.UseTLS {
-		scheme = "https"
-		if conf.Server.Port != 443 {
-			portSuffix = fmt.Sprintf(":%d", conf.Server.Port)
-		}
-	} else {
-		if conf.Server.Port != 80 {
-			portSuffix = fmt.Sprintf(":%d", conf.Server.Port)
-		}
-	}
-	return fmt.Sprintf("%s://%s%s", scheme, conf.Server.Host, portSuffix)
-}
-
-func getAuthedUser(r *http.Request) *db.User {
-	if au, ok := r.Context().Value(ctxUserKey{}).(*db.User); ok {
-		return au
-	}
+	writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
 	return nil
 }
 
 func (h *Handler) LinkList() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := getAuthedUser(r)
+		user := getUserOrRestrict(w, r)
 		if user == nil {
-			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
 			return
 		}
 
@@ -179,7 +242,7 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			results[i] = JD{
 				"id":         encodedID,
 				"url":        link.URL,
-				"short_url":  fmt.Sprintf("%s/%s", GetBaseURL(h.Conf), encodedID),
+				"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
 				"visits":     link.Visits,
 				"created_at": link.CreatedAt,
 			}
@@ -190,16 +253,15 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			"total":   totalLinkCount,
 			"limit":   limit,
 			"offset":  offset,
-			"prefix":  GetBaseURL(h.Conf),
+			"prefix":  getBaseURL(h.Conf),
 		})
 	}
 }
 
 func (h *Handler) LinkCreate() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := getAuthedUser(r)
+		user := getUserOrRestrict(w, r)
 		if user == nil {
-			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
 			return
 		}
 
@@ -237,7 +299,7 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 		writeJSON(w, http.StatusCreated, JD{
 			"id":         encodedID,
 			"url":        link.URL,
-			"short_url":  fmt.Sprintf("%s/%s", GetBaseURL(h.Conf), encodedID),
+			"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
 			"visits":     link.Visits,
 			"created_at": link.CreatedAt,
 		})
@@ -246,6 +308,11 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 
 func (h *Handler) LinkDetails() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		user := getUserOrRestrict(w, r)
+		if user == nil {
+			return
+		}
+
 		encodedID := r.PathValue("id")
 		if encodedID == "" {
 			writeJSON(w, http.StatusNotFound, JD{"error": "not found"})
@@ -260,11 +327,6 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 			return
 		}
 
-		user := getAuthedUser(r)
-		if user == nil {
-			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
-			return
-		}
 		if user.ID != link.CreatedBy {
 			writeJSON(w, http.StatusForbidden, JD{"error": "permission denied"})
 			return
@@ -273,7 +335,7 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 		writeJSON(w, http.StatusOK, JD{
 			"id":         encodedID,
 			"url":        link.URL,
-			"short_url":  fmt.Sprintf("%s/%s", GetBaseURL(h.Conf), encodedID),
+			"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
 			"visits":     link.Visits,
 			"created_at": link.CreatedAt,
 		})
@@ -282,6 +344,11 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 
 func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		user := getUserOrRestrict(w, r)
+		if user == nil {
+			return
+		}
+
 		encodedID := r.PathValue("id")
 		if encodedID == "" {
 			writeJSON(w, http.StatusNotFound, JD{"error": "not found"})
@@ -296,11 +363,6 @@ func (h *Handler) LinkDelete(cache *linkCache) http.HandlerFunc {
 			return
 		}
 
-		user := getAuthedUser(r)
-		if user == nil {
-			writeJSON(w, http.StatusUnauthorized, JD{"error": "unauthorized"})
-			return
-		}
 		if user.ID != link.CreatedBy {
 			writeJSON(w, http.StatusForbidden, JD{"error": "permission denied"})
 			return
