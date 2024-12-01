@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 
 	"gopkg.in/yaml.v3"
 )
@@ -94,12 +93,4 @@ func WriteConfigToFile(configPath string, conf *Config) error {
 	}
 
 	return nil
-}
-
-func GetVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
-	}
-	return info.Main.Version
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/manifoldco/promptui"
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
+	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
 func InitializeConfigFile(cfgPath string) error {
@@ -24,7 +25,8 @@ func InitializeConfigFile(cfgPath string) error {
 		return ErrAborted
 	}
 
-	if conf.Database.Type == "sqlite3" {
+	switch conf.Database.Type {
+	case "sqlite3":
 		prompt2 := promptui.Prompt{
 			Label:     "Path to sqlite file",
 			Default:   "db.sqlite3",
@@ -41,7 +43,7 @@ func InitializeConfigFile(cfgPath string) error {
 			"_journal_mode": "WAL",
 			"_synchronous":  "NORMAL",
 		}
-	} else if conf.Database.Type == "postgresql" {
+	case "postgresql":
 		fmt.Println("Enter database connection details")
 
 		prompt2 := promptui.Prompt{
@@ -106,7 +108,7 @@ func InitializeConfigFile(cfgPath string) error {
 			"sslmode":  "prefer",
 			"timezone": "UTC",
 		}
-	} else {
+	default:
 		return fmt.Errorf("unsupported database type: %s", conf.Database.Type)
 	}
 
@@ -179,7 +181,7 @@ func InitializeConfigFile(cfgPath string) error {
 		}
 	}
 
-	conf.Codec.Alphabet = cfg.CreateRandomAlphabet()
+	conf.Codec.Alphabet = utils.CreateRandomCodecAlphabet()
 	conf.Codec.BlockSize = 20
 
 	if err = cfg.WriteConfigToFile(cfgPath, &conf); err != nil {

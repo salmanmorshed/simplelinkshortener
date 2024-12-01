@@ -15,6 +15,7 @@ import (
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
+	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
 type Handler struct {
@@ -102,7 +103,7 @@ func writeJSON(w http.ResponseWriter, status int, data JD) {
 
 func (h *Handler) APIVersion() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, JD{"version": cfg.GetVersion()})
+		writeJSON(w, http.StatusOK, JD{"version": utils.GetAppVersion()})
 	}
 }
 
@@ -122,12 +123,12 @@ func (h *Handler) Login() http.HandlerFunc {
 		}
 
 		user, err := h.Store.RetrieveUser(r.Context(), data.Username)
-		if err != nil || !db.VerifyPassword(user.PasswordHash, data.Password) {
+		if err != nil || !utils.VerifyPasswordHash(user.PasswordHash, data.Password) {
 			writeJSON(w, http.StatusUnauthorized, JD{"error": "incorrect username and/or password"})
 			return
 		}
 
-		tokenStr, err := generateRandomString(32)
+		tokenStr, err := utils.GenerateRandomString(32)
 		if err != nil {
 			slog.Error("failed to generate token string", "err", err)
 			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
@@ -242,7 +243,7 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			results[i] = JD{
 				"id":         encodedID,
 				"url":        link.URL,
-				"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
+				"short_url":  fmt.Sprintf("%s/%s", utils.GetBaseURL(h.Conf), encodedID),
 				"visits":     link.Visits,
 				"created_at": link.CreatedAt,
 			}
@@ -253,7 +254,7 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			"total":   totalLinkCount,
 			"limit":   limit,
 			"offset":  offset,
-			"prefix":  getBaseURL(h.Conf),
+			"prefix":  utils.GetBaseURL(h.Conf),
 		})
 	}
 }
@@ -299,7 +300,7 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 		writeJSON(w, http.StatusCreated, JD{
 			"id":         encodedID,
 			"url":        link.URL,
-			"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
+			"short_url":  fmt.Sprintf("%s/%s", utils.GetBaseURL(h.Conf), encodedID),
 			"visits":     link.Visits,
 			"created_at": link.CreatedAt,
 		})
@@ -335,7 +336,7 @@ func (h *Handler) LinkDetails() http.HandlerFunc {
 		writeJSON(w, http.StatusOK, JD{
 			"id":         encodedID,
 			"url":        link.URL,
-			"short_url":  fmt.Sprintf("%s/%s", getBaseURL(h.Conf), encodedID),
+			"short_url":  fmt.Sprintf("%s/%s", utils.GetBaseURL(h.Conf), encodedID),
 			"visits":     link.Visits,
 			"created_at": link.CreatedAt,
 		})
@@ -395,7 +396,6 @@ func (h *Handler) UserList() http.HandlerFunc {
 		for i, user := range users {
 			results[i] = JD{
 				"username":   user.Username,
-				"password":   "<secret>",
 				"is_admin":   user.IsAdmin,
 				"created_at": user.CreatedAt,
 			}
@@ -420,12 +420,12 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 			return
 		}
 
-		if validityErr := db.CheckUsernameValidity(data.Username); validityErr != nil {
+		if validityErr := utils.CheckUsernameValidity(data.Username); validityErr != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": validityErr.Error()})
 			return
 		}
 
-		if validityErr := db.CheckPasswordStrengthValidity(data.Password); validityErr != nil {
+		if validityErr := utils.CheckPasswordStrengthValidity(data.Password); validityErr != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": validityErr.Error()})
 			return
 		}
@@ -444,7 +444,6 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 
 		writeJSON(w, http.StatusCreated, JD{
 			"username":   user.Username,
-			"password":   "<secret>",
 			"is_admin":   user.IsAdmin,
 			"created_at": user.CreatedAt,
 		})
@@ -473,7 +472,7 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 		}
 
 		if data.Password != "" {
-			if validityErr := db.CheckPasswordStrengthValidity(data.Password); validityErr != nil {
+			if validityErr := utils.CheckPasswordStrengthValidity(data.Password); validityErr != nil {
 				writeJSON(w, http.StatusBadRequest, JD{"error": validityErr.Error()})
 				return
 			}
@@ -487,7 +486,6 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 	respondWithUserDetails:
 		writeJSON(w, http.StatusOK, JD{
 			"username":   user.Username,
-			"password":   "<secret>",
 			"is_admin":   user.IsAdmin,
 			"created_at": user.CreatedAt,
 		})

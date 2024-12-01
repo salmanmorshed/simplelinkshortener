@@ -9,6 +9,7 @@ import (
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
+	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
 func AddUser(ctx context.Context, cfgPath string, username string) error {
@@ -28,14 +29,14 @@ func AddUser(ctx context.Context, cfgPath string, username string) error {
 	if username == "" {
 		prompt1 := promptui.Prompt{
 			Label:    "Username",
-			Validate: db.CheckUsernameValidity,
+			Validate: utils.CheckUsernameValidity,
 		}
 		username, err = prompt1.Run()
 		if err != nil {
 			return ErrAborted
 		}
 	} else {
-		if err = db.CheckUsernameValidity(username); err != nil {
+		if err = utils.CheckUsernameValidity(username); err != nil {
 			return err
 		}
 		fmt.Println("Username:", username)
@@ -43,7 +44,7 @@ func AddUser(ctx context.Context, cfgPath string, username string) error {
 
 	prompt2 := promptui.Prompt{
 		Label:    "Password",
-		Validate: db.CheckPasswordStrengthValidity,
+		Validate: utils.CheckPasswordStrengthValidity,
 		Mask:     '*',
 	}
 	password, err := prompt2.Run()
@@ -104,10 +105,11 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 		return ErrAborted
 	}
 
-	if action == "Change password" {
+	switch action {
+	case "Change password":
 		prompt2 := promptui.Prompt{
 			Label:    "New password",
-			Validate: db.CheckPasswordStrengthValidity,
+			Validate: utils.CheckPasswordStrengthValidity,
 			Mask:     '*',
 		}
 		newPassword, err := prompt2.Run()
@@ -121,10 +123,10 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 		}
 
 		fmt.Println("Updated password for", user.Username)
-	} else if action == "Change username" {
+	case "Change username":
 		prompt2 := promptui.Prompt{
 			Label:     "New username",
-			Validate:  db.CheckUsernameValidity,
+			Validate:  utils.CheckUsernameValidity,
 			Default:   user.Username,
 			AllowEdit: true,
 		}
@@ -140,7 +142,7 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 		}
 
 		fmt.Println("Updated username", oldUsername, "to", newUsername)
-	} else if action == toggleAdminLabel {
+	case toggleAdminLabel:
 		prompt3 := promptui.Prompt{
 			Label:     "Are you sure?",
 			IsConfirm: true,

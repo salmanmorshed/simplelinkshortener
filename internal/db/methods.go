@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/jmoiron/sqlx"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type StoreImpl struct {
@@ -21,17 +20,13 @@ func (e UsernameTakenError) Error() string {
 	return fmt.Sprintf("%s is already taken", string(e))
 }
 
-func (s StoreImpl) CreateUser(ctx context.Context, username string, password string) (*User, error) { // TODO: extract hashing
-	hashedBytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, fmt.Errorf("failed to hash password: %w", err)
-	}
+func (s StoreImpl) CreateUser(ctx context.Context, username string, passwordHash string) (*User, error) {
 	q := s.db.Rebind(`
 		INSERT INTO users (username, password_hash) VALUES (?, ?)
 		ON CONFLICT (username) DO NOTHING RETURNING *
 	`)
 	var user User
-	err = s.db.GetContext(ctx, &user, q, username, string(hashedBytes))
+	err := s.db.GetContext(ctx, &user, q, username, passwordHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, UsernameTakenError(username)
 	}
@@ -76,13 +71,9 @@ func (s StoreImpl) UpdateUsername(ctx context.Context, id int64, newUsername str
 	return nil
 }
 
-func (s StoreImpl) UpdatePassword(ctx context.Context, id int64, newPassword string) error {
-	hashedBytes, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost) // TODO: extract hashing
-	if err != nil {
-		return fmt.Errorf("failed to hash password: %w", err)
-	}
+func (s StoreImpl) UpdatePassword(ctx context.Context, id int64, newPasswordHash string) error {
 	q := s.db.Rebind("UPDATE users SET password_hash = ? WHERE id = ?")
-	result, err := s.db.ExecContext(ctx, q, string(hashedBytes), id)
+	result, err := s.db.ExecContext(ctx, q, newPasswordHash, id)
 	if err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}

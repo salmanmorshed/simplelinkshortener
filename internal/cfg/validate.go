@@ -3,20 +3,11 @@ package cfg
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 )
 
-func CreateRandomAlphabet() string {
-	runes := []rune("23456789abcdefghijkmnoprstuvwxyzACDEFHJKLMNPQRTUVWXY")
-	for i := len(runes) - 1; i > 0; i-- {
-		j := rand.Intn(i + 1)
-		runes[i], runes[j] = runes[j], runes[i]
-	}
-	return string(runes)
-}
-
 func validateConfigValues(conf *Config) error {
-	if conf.Database.Type == "postgresql" {
+	switch conf.Database.Type {
+	case "postgresql":
 		if conf.Database.Host == "" {
 			return errors.New("database: host required")
 		}
@@ -36,11 +27,11 @@ func validateConfigValues(conf *Config) error {
 		if conf.Database.Name == "" {
 			return errors.New("database: name required")
 		}
-	} else if conf.Database.Type == "sqlite3" {
+	case "sqlite3":
 		if conf.Database.Name == "" {
 			return errors.New("database: name (sqlite3 file path) required")
 		}
-	} else {
+	default:
 		return fmt.Errorf("database: invalid type '%s'", conf.Database.Type)
 	}
 

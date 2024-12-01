@@ -16,11 +16,11 @@ import (
 )
 
 type Store interface {
-	CreateUser(ctx context.Context, username string, password string) (*User, error)
+	CreateUser(ctx context.Context, username string, passwordHash string) (*User, error)
 	RetrieveAllUsers(ctx context.Context) ([]*User, error)
 	RetrieveUser(ctx context.Context, username string) (*User, error)
 	UpdateUsername(ctx context.Context, id int64, newUsername string) error
-	UpdatePassword(ctx context.Context, id int64, newPassword string) error
+	UpdatePassword(ctx context.Context, id int64, newPasswordHash string) error
 	UpdateAdminStatus(ctx context.Context, id int64, isAdmin bool) error
 	DeleteUser(ctx context.Context, id int64) error
 

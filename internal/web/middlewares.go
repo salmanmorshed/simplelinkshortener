@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
+	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
 type Middleware func(http.HandlerFunc) http.HandlerFunc
@@ -89,7 +90,7 @@ func BasicAuthMiddleware(store db.Store) Middleware {
 			}
 
 			user, err := store.RetrieveUser(r.Context(), username)
-			if err != nil || !db.VerifyPassword(user.PasswordHash, password) {
+			if err != nil || !utils.VerifyPasswordHash(user.PasswordHash, password) {
 				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 				writeJSON(w, http.StatusUnauthorized, JD{"error": "incorrect username and/or password"})
 				return

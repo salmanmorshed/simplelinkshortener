@@ -1,11 +1,9 @@
-package db
+package utils
 
 import (
 	"errors"
 	"regexp"
 	"unicode"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 var validUsernameCharsRE = regexp.MustCompile("^[a-zA-Z0-9_]+$")
@@ -57,9 +55,4 @@ func CheckPasswordStrengthValidity(password string) error {
 	}
 
 	return nil
-}
-
-func VerifyPassword(hashedPassword, inputPassword string) bool {
-	err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(inputPassword))
-	return err == nil
 }

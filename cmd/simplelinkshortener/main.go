@@ -11,8 +11,8 @@ import (
 
 	"github.com/urfave/cli/v2"
 
-	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 	cliActions "github.com/salmanmorshed/simplelinkshortener/internal/cli"
+	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
 func setupLogger() {
@@ -33,7 +33,7 @@ func main() {
 	app := &cli.App{
 		Usage:     "Create a personal link shortening service",
 		ArgsUsage: " ",
-		Version:   cfg.GetVersion(),
+		Version:   utils.GetAppVersion(),
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  "config",
