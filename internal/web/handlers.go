@@ -254,7 +254,6 @@ func (h *Handler) LinkList() http.HandlerFunc {
 			"total":   totalLinkCount,
 			"limit":   limit,
 			"offset":  offset,
-			"prefix":  utils.GetBaseURL(h.Conf),
 		})
 	}
 }

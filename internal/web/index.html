@@ -6,212 +6,244 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>simplelinkshortener</title>
     <style>
+        :root {
+            color-scheme: dark;
+            --bg: #34383d;
+            --panel: #3e4349;
+            --line: #5c636b;
+            --text: #e9eaec;
+            --muted: #a4abb3;
+            --link: #8cb8ff;
+            --error: #ff9188;
+            --success: #86d9a0;
+            --gap: clamp(8px, 2.5vw, 12px);
+            --box: clamp(10px, 3vw, 16px);
+        }
+
         * {
             box-sizing: border-box;
+            border-radius: 0;
         }
 
         body {
             margin: 0;
-            font:
-                15px system-ui,
-                sans-serif;
-            color: #222;
-            background: #f7f7f8;
+            font: 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+            color: var(--text);
+            background: var(--bg);
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--link);
+            outline-offset: 1px;
         }
 
         button,
         input {
             font: inherit;
+            color: inherit;
+            border: 1px solid var(--line);
         }
 
         button {
             cursor: pointer;
-            border: 0;
-            border-radius: 6px;
-            padding: 10px 16px;
-            background: #222;
-            color: white;
+            padding: 6px var(--gap);
+            background: var(--text);
+            color: var(--bg);
+            border-color: var(--text);
+
+            &:hover:not(:disabled) {
+                background: #fff;
+            }
+
+            &:disabled {
+                opacity: 0.4;
+                cursor: default;
+            }
         }
 
-        button:disabled {
-            opacity: 0.5;
-            cursor: default;
+        .header button,
+        .copy {
+            background: none;
+            color: var(--muted);
+            padding: 4px 8px;
+
+            &:hover:not(:disabled) {
+                background: none;
+                color: var(--text);
+                border-color: var(--text);
+            }
+        }
+
+        .header button {
+            border-color: transparent;
+        }
+
+        .copy {
+            font-size: 0.85em;
         }
 
         input {
             width: 100%;
-            padding: 11px 12px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            outline: none;
-        }
-
-        input:focus {
-            border-color: #777;
+            padding: 7px 10px;
+            background: var(--bg);
         }
 
         a {
-            color: #245dcc;
+            color: var(--link);
             text-decoration: none;
-        }
 
-        a:hover {
-            text-decoration: underline;
-        }
-
-        .muted {
-            color: #888;
-        }
-
-        .error {
-            color: #c0392b;
-        }
-
-        .success {
-            color: #21864b;
-        }
-
-        .container {
-            max-width: 850px;
-            margin: 0 auto;
-            padding: 40px 20px;
-        }
-
-        .login {
-            max-width: 380px;
-            margin: 12vh auto;
-            padding: 30px;
-            background: white;
-            border: 1px solid #eee;
-            border-radius: 10px;
+            &:hover {
+                text-decoration: underline;
+            }
         }
 
         h1 {
-            font-size: 23px;
-            margin: 0 0 8px;
+            font-size: 1.4em;
+            margin: 0 0 6px;
         }
 
         h2 {
-            font-size: 17px;
-            margin: 0 0 18px;
+            font-size: 1.05em;
+            margin: 0 0 var(--gap);
         }
 
-        .field {
-            margin: 16px 0;
+        .muted {
+            color: var(--muted);
         }
 
-        .field label {
-            display: block;
-            margin-bottom: 6px;
-            font-size: 13px;
-            color: #555;
+        .error {
+            color: var(--error);
+        }
+
+        .success {
+            color: var(--success);
         }
 
         .full {
             width: 100%;
         }
 
+        .container {
+            max-width: 850px;
+            margin: 0 auto;
+            padding: calc(2 * var(--gap)) var(--box);
+        }
+
+        .login,
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: var(--box);
+        }
+
+        .login {
+            width: min(360px, 100% - 20px);
+            margin: clamp(16px, 8vh, 80px) auto;
+            padding: calc(1.25 * var(--box));
+        }
+
+        .panel {
+            margin-bottom: var(--gap);
+        }
+
+        .field {
+            margin: var(--gap) 0;
+
+            label {
+                display: block;
+                margin-bottom: 4px;
+                font-size: 0.85em;
+                color: var(--muted);
+            }
+        }
+
         .header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 32px;
-        }
+            margin-bottom: var(--box);
 
-        .header button {
-            background: transparent;
-            color: #666;
-            padding: 8px;
-        }
-
-        .panel {
-            background: white;
-            border: 1px solid #eee;
-            border-radius: 9px;
-            padding: 22px;
-            margin-bottom: 20px;
+            h1 {
+                margin: 0;
+            }
         }
 
         .create-form {
             display: flex;
-            gap: 10px;
-        }
+            gap: 8px;
 
-        .create-form input {
-            flex: 1;
-            min-width: 0;
+            input {
+                flex: 1;
+                min-width: 0;
+            }
         }
 
         .links {
             width: 100%;
             border-collapse: collapse;
-        }
 
-        .links th,
-        .links td {
-            padding: 14px 10px;
-            text-align: left;
-            border-bottom: 1px solid #eee;
-        }
+            th,
+            td {
+                padding: 8px 6px;
+                text-align: left;
+                border-bottom: 1px solid var(--line);
 
-        .links th {
-            color: #888;
-            font-size: 12px;
-            font-weight: 500;
-        }
+                &:first-child {
+                    padding-left: 0;
+                }
 
-        .links td {
-            font-size: 14px;
-        }
+                &:last-child {
+                    padding-right: 0;
+                    text-align: right;
+                }
+            }
 
-        .links .original {
-            max-width: 300px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
+            th {
+                color: var(--muted);
+                font-size: 0.85em;
+                font-weight: 500;
+            }
 
-        .copy {
-            background: transparent;
-            color: #555;
-            padding: 5px 8px;
-            font-size: 13px;
+            a {
+                overflow-wrap: anywhere;
+            }
+
+            .original {
+                max-width: 300px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
         }
 
         .pagination {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            margin-top: 18px;
+            gap: 8px;
+            margin-top: var(--gap);
+        }
+
+        .pagination-controls {
+            display: flex;
+            gap: 6px;
         }
 
         .message {
-            margin-top: 12px;
-            font-size: 13px;
+            margin: 8px 0 0;
+            font-size: 0.85em;
         }
 
         .empty {
-            padding: 40px 10px;
+            padding: 24px 8px;
             text-align: center;
-            color: #888;
+            color: var(--muted);
         }
 
         @media (max-width: 600px) {
-            .container {
-                padding: 24px 14px;
-            }
-
-            .panel {
-                padding: 16px;
-            }
-
-            .links th,
-            .links td {
-                padding: 12px 6px;
-            }
-
-            .links .original {
-                max-width: 130px;
+            body {
+                font-size: 15px;
             }
 
             .hide-mobile {
@@ -222,11 +254,23 @@
                 flex-direction: column;
             }
         }
+
+        @media (pointer: coarse) {
+
+            button,
+            input {
+                min-height: 40px;
+            }
+
+            input {
+                font-size: 16px;
+            }
+        }
     </style>
 </head>
 
 <body>
-    <main id="app"></main>
+    <main id="app">Loading...</main>
 
     <script type="module">
         function el(name, ...opts) {
@@ -240,8 +284,8 @@
                 const opt = opts[0];
                 if (Array.isArray(opt) || opt instanceof Node) {
                     children = Array.isArray(opt) ? opt : [opt];
-                } else if (typeof opt === "string") {
-                    children = [document.createTextNode(opt)];
+                } else if (["string", "number", "boolean"].includes(typeof opt)) {
+                    children = [opt];
                 } else {
                     props = opt;
                 }
@@ -250,10 +294,13 @@
             if (props) {
                 for (const [key, value] of Object.entries(props)) {
                     if (value == null) continue;
-                    if (["disabled", "hidden", "required", "selected", "multiple", "readonly"].includes(key)) {
+                    if (["disabled", "hidden", "required", "selected", "multiple", "readonly",
+                        "autofocus", "open", "inert"].includes(key)) {
                         element.toggleAttribute(key, value);
-                    } else if (["checked", "value"].includes(key)) {
-                        element[key] = Boolean(value);
+                    } else if (key === "value") {
+                        element.value = value;
+                    } else if (key === "checked") {
+                        element.checked = Boolean(value);
                     } else {
                         element.setAttribute(key, value);
                     }
@@ -265,36 +312,26 @@
             return element;
         }
 
-        const API = '/api/links';
         const LIMIT = 10;
 
         const state = {
-            credentials: {},
+            token: '',
             authed: false,
+            username: '',
             links: [],
             total: 0,
             offset: 0,
-            prefix: '',
             loading: false,
             error: '',
             notice: '',
         };
 
-        function getBasicAuthHeader({ username, password }) {
-            if (!username || !password) return "";
-            const bytes = new TextEncoder().encode(`${username}:${password}`);
-            const value = bytes.reduce((acc, cur) => acc + String.fromCharCode(cur), "");
-            return `Basic ${btoa(value)}`;
-        }
+        async function request(path, { method = 'GET', data, auth = false } = {}) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (auth) headers.Authorization = `Bearer ${state.token}`;
+            const body = data === undefined ? undefined : JSON.stringify(data);
 
-        async function authedRequest(url, options = {}) {
-            const response = await fetch(url, {
-                ...options,
-                headers: {
-                    ...options.headers,
-                    Authorization: getBasicAuthHeader(state.credentials),
-                },
-            });
+            const response = await fetch(path, { method, headers, body });
             if (!response.ok) {
                 let message = `Request failed (${response.status})`;
                 try {
@@ -303,8 +340,26 @@
                 } catch { }
                 throw new Error(message);
             }
+
+            if (response.status === 204) return null;
             return response.json();
         }
+
+        const apiMethods = {
+            login(username, password) {
+                return request('/api/login', { method: 'POST', data: { username, password } });
+            },
+            logout() {
+                return request('/api/logout', { method: 'POST', auth: true });
+            },
+            listLinks(limit, offset) {
+                const query = new URLSearchParams({ limit, offset });
+                return request(`/api/links?${query}`, { auth: true });
+            },
+            createLink(url) {
+                return request('/api/links', { method: 'POST', data: { url }, auth: true });
+            },
+        };
 
         function LoginView(state) {
             return el('section', { class: 'login' }, [
@@ -318,6 +373,8 @@
                             name: 'username',
                             autocomplete: 'username',
                             required: true,
+                            value: state.username,
+                            autofocus: state.username === '',
                         }),
                     ]),
 
@@ -342,16 +399,14 @@
             ]);
         }
 
-        function LinkRow(link, prefix) {
-            const shortUrl = `${prefix.replace(/\/$/, '')}/${encodeURIComponent(link.id)}`;
-
+        function LinkRow(link) {
             return el('tr', [
                 el('td', [
                     el('a', {
-                        href: shortUrl,
+                        href: link.short_url,
                         target: '_blank',
                         rel: 'noopener noreferrer',
-                    }, shortUrl),
+                    }, link.short_url),
                 ]),
 
                 el('td', { class: 'original hide-mobile' }, [
@@ -371,7 +426,7 @@
                         type: 'button',
                         class: 'copy',
                         'data-action': 'copy-link',
-                        'data-url': shortUrl,
+                        'data-url': link.short_url,
                     }, 'Copy'),
                 ]),
             ]);
@@ -396,7 +451,7 @@
                             ]),
                         ]),
 
-                        el('tbody', state.links.map(link => LinkRow(link, state.prefix))),
+                        el('tbody', state.links.map(link => LinkRow(link))),
                     ])
                     : el('div', { class: 'empty' }, state.loading ? 'Loading links...' : 'No links created yet.'),
 
@@ -474,47 +529,42 @@
             app.replaceChildren(AppView(state));
         }
 
-        async function loadLinks() {
-            const params = new URLSearchParams({
-                limit: LIMIT,
-                offset: state.offset,
-            });
+        async function login(form) {
+            const username = form.elements.username.value;
+            const password = form.elements.password.value;
 
-            const data = await authedRequest(`${API}?${params}`);
+            state.loading = true;
+            state.error = '';
+            state.username = username;
+            render();
+
+            try {
+                const { token } = await apiMethods.login(username, password);
+                state.token = token;
+                sessionStorage.setItem("api-auth-token", token);
+                await loadLinks();
+                state.authed = true;
+            } catch (error) {
+                resetSession();
+                state.username = username;
+                state.error = error.message;
+            } finally {
+                state.loading = false;
+                render();
+            }
+        }
+
+        async function loadLinks() {
+            const data = await apiMethods.listLinks(LIMIT, state.offset);
 
             state.links = data.results;
             state.total = data.total;
-            state.prefix = data.prefix;
 
             if (state.offset >= state.total && state.offset > 0) {
                 state.offset = Math.max(0, Math.floor((state.total - 1) / LIMIT) * LIMIT);
 
                 return loadLinks();
             }
-        }
-
-        async function login(form) {
-            state.credentials = {
-                username: form.elements.username.value,
-                password: form.elements.password.value,
-            };
-
-            state.loading = true;
-            state.error = '';
-            render();
-
-            try {
-                await loadLinks();
-                state.loading = false;
-                state.authed = true;
-            } catch (error) {
-                state.credentials = null;
-                state.authed = false;
-                state.loading = false;
-                state.error = error.message;
-            }
-
-            render();
         }
 
         async function createLink(form) {
@@ -526,17 +576,13 @@
             render();
 
             try {
-                const result = await authedRequest(API, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url }),
-                });
+                const result = await apiMethods.createLink(url);
 
                 state.notice = `Created: ${result.short_url}`;
 
                 state.links.unshift(result);
-                state.links.pop();
                 state.total++;
+                if (state.links.length > LIMIT) state.links.pop();
             } catch (error) {
                 state.error = error.message;
             } finally {
@@ -572,13 +618,22 @@
             }
         }
 
-        function logout() {
-            state.credentials = null;
+        function resetSession() {
+            state.token = '';
             state.authed = false;
+            state.username = '';
             state.links = [];
             state.total = 0;
             state.offset = 0;
-            state.prefix = '';
+            sessionStorage.clear();
+        }
+
+        async function logout() {
+            try {
+                await apiMethods.logout();
+            } catch { }
+
+            resetSession();
             state.error = '';
             state.notice = '';
 
@@ -605,7 +660,15 @@
             if (button.dataset.action === "next-page") changePage(state.offset + LIMIT);
         });
 
-        render();
+        (async function () {
+            const token = sessionStorage.getItem("api-auth-token");
+            if (token) {
+                state.token = token;
+                state.authed = true;
+                await loadLinks();
+            }
+            render();
+        })();
     </script>
 
 </body>
