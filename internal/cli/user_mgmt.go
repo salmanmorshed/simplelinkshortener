@@ -12,7 +12,7 @@ import (
 	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
-func AddUser(ctx context.Context, cfgPath string, username string) error {
+func AddUser(ctx context.Context, cfgPath string, username string, promptAdmin bool) error {
 	var err error
 
 	conf, err := cfg.LoadConfigFromFile(cfgPath)
@@ -61,7 +61,25 @@ func AddUser(ctx context.Context, cfgPath string, username string) error {
 		return fmt.Errorf("failed to create user: %w", err)
 	}
 
-	fmt.Println("Created new user:", newUser.Username)
+	if promptAdmin {
+		prompt3 := promptui.Select{
+			Label: "Make user admin?",
+			Items: []string{"no", "yes"},
+		}
+		_, isAdminStr, err := prompt3.Run()
+		if err != nil {
+			return ErrAborted
+		}
+		if isAdminStr == "yes" {
+			if err := store.UpdateAdminStatus(ctx, newUser.ID, true); err != nil {
+				return fmt.Errorf("failed to make user admin: %w", err)
+			}
+			fmt.Println("Created new admin:", newUser.Username)
+		}
+	} else {
+		fmt.Println("Created new user:", newUser.Username)
+	}
+
 	return nil
 }
 

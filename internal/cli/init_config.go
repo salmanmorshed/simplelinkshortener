@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 
@@ -10,7 +11,7 @@ import (
 	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
 
-func InitializeConfigFile(cfgPath string) error {
+func InitializeConfigFile(ctx context.Context, cfgPath string) error {
 	var (
 		err  error
 		conf cfg.Config
@@ -189,5 +190,15 @@ func InitializeConfigFile(cfgPath string) error {
 	}
 
 	fmt.Println("Config file generated:", cfgPath)
-	return nil
+
+	prompt10 := promptui.Select{
+		Label: "Create a new user?",
+		Items: []string{"yes", "no"},
+	}
+	_, createFirstUser, err := prompt10.Run()
+	if err != nil || createFirstUser != "yes" {
+		return ErrAborted
+	}
+
+	return AddUser(ctx, cfgPath, "", true)
 }

@@ -49,7 +49,7 @@ func main() {
 				Category: "Configuration",
 				Action: func(c *cli.Context) error {
 					cfgPath := c.Value("config").(string)
-					return cliActions.InitializeConfigFile(cfgPath)
+					return cliActions.InitializeConfigFile(c.Context, cfgPath)
 				},
 			},
 			{
@@ -68,7 +68,7 @@ func main() {
 				Action: func(c *cli.Context) error {
 					cfgPath := c.Value("config").(string)
 					username := c.Args().First()
-					return cliActions.AddUser(c.Context, cfgPath, username)
+					return cliActions.AddUser(c.Context, cfgPath, username, false)
 				},
 			},
 			{
