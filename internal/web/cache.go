@@ -38,7 +38,7 @@ type linkCache struct {
 
 func newLinkCache(ctx context.Context, cfg cacheConfig) *linkCache {
 	if cfg.Capacity <= 0 {
-		cfg.Capacity = 100
+		cfg.Capacity = 10
 	}
 	if cfg.TTL <= 0 {
 		cfg.TTL = time.Hour

@@ -73,7 +73,9 @@ func setupLinkCache(ctx context.Context, conf *cfg.Config, store db.Store) *link
 	return newLinkCache(
 		ctx,
 		cacheConfig{
-			Capacity:  conf.Server.CacheCapacity,
-			FlushFunc: store.IncrementVisits,
+			Capacity:   conf.Server.CacheCapacity,
+			TTL:        time.Duration(conf.Server.CacheTTL) * time.Second,
+			FlushCycle: time.Duration(conf.Server.CacheFlushCycle) * time.Second,
+			FlushFunc:  store.IncrementVisits,
 		})
 }

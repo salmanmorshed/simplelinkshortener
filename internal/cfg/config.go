@@ -36,8 +36,10 @@ type Config struct {
 		TLSCertificate string `yaml:"tls_certificate,omitempty"`
 		TLSPrivateKey  string `yaml:"tls_private_key,omitempty"`
 
-		UseCache      bool `yaml:"use_cache,omitempty"`
-		CacheCapacity int  `yaml:"cache_capacity,omitempty"`
+		UseCache        bool `yaml:"use_cache"`
+		CacheCapacity   int  `yaml:"cache_capacity,omitempty"`
+		CacheTTL        int  `yaml:"cache_ttl,omitempty"`
+		CacheFlushCycle int  `yaml:"cache_flush_cycle,omitempty"`
 
 		UseCORS     bool     `yaml:"use_cors,omitempty"`
 		CORSOrigins []string `yaml:"cors_origins,omitempty"`

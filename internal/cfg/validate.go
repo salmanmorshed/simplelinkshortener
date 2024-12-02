@@ -52,8 +52,14 @@ func validateConfigValues(conf *Config) error {
 	}
 
 	if conf.Server.UseCache {
-		if conf.Server.CacheCapacity < 1 {
-			return errors.New("server: cache_capacity should be a positive integer")
+		if conf.Server.CacheCapacity < 0 {
+			return errors.New("server: cache_capacity should be positive number, default=0")
+		}
+		if conf.Server.CacheTTL < 0 {
+			return errors.New("server: cache_ttl should be positive number, default=0")
+		}
+		if conf.Server.CacheFlushCycle < 0 {
+			return errors.New("server: cache_flush_cycle should be positive number, default=0")
 		}
 	}
 
