@@ -430,7 +430,14 @@ func (h *Handler) UserCreate() http.HandlerFunc {
 			return
 		}
 
-		user, err := h.Store.CreateUser(r.Context(), data.Username, data.Password)
+		passwordHash, err := utils.HashPassword(data.Password)
+		if err != nil {
+			slog.Error("failed to hash password", "err", err)
+			writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+			return
+		}
+
+		user, err := h.Store.CreateUser(r.Context(), data.Username, passwordHash)
 		var taken db.UsernameTakenError
 		if errors.As(err, &taken) {
 			writeJSON(w, http.StatusConflict, JD{"error": err.Error()})
@@ -476,7 +483,13 @@ func (h *Handler) UserDetailsOrEdit() http.HandlerFunc {
 				writeJSON(w, http.StatusBadRequest, JD{"error": validityErr.Error()})
 				return
 			}
-			if err := h.Store.UpdatePassword(r.Context(), user.ID, data.Password); err != nil {
+			passwordHash, err := utils.HashPassword(data.Password)
+			if err != nil {
+				slog.Error("failed to hash password", "err", err)
+				writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
+				return
+			}
+			if err := h.Store.UpdatePassword(r.Context(), user.ID, passwordHash); err != nil {
 				slog.Error("failed to update password", "err", err)
 				writeJSON(w, http.StatusInternalServerError, JD{"error": "internal error"})
 				return

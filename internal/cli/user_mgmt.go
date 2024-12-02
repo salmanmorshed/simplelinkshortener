@@ -51,8 +51,12 @@ func AddUser(ctx context.Context, cfgPath string, username string, promptAdmin b
 	if err != nil {
 		return ErrAborted
 	}
+	passwordHash, err := utils.HashPassword(password)
+	if err != nil {
+		return fmt.Errorf("failed to hash password: %w", err)
+	}
 
-	newUser, err := store.CreateUser(ctx, username, password)
+	newUser, err := store.CreateUser(ctx, username, passwordHash)
 	var taken db.UsernameTakenError
 	if errors.As(err, &taken) {
 		return err
@@ -135,8 +139,12 @@ func ModifyUser(ctx context.Context, cfgPath string, username string) error {
 			fmt.Println("aborted")
 			return nil
 		}
+		newPasswordHash, err := utils.HashPassword(newPassword)
+		if err != nil {
+			return fmt.Errorf("failed to hash password: %w", err)
+		}
 
-		if err = store.UpdatePassword(ctx, user.ID, newPassword); err != nil {
+		if err = store.UpdatePassword(ctx, user.ID, newPasswordHash); err != nil {
 			return err
 		}
 
