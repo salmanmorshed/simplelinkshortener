@@ -8,7 +8,4 @@ tmp
 *.sqlite3-wal
 *.yaml
 *.yml
-.air.toml
-frontend/node_modules
-frontend/dist/*
-internal/web/static/*
+.act
