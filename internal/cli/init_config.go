@@ -176,9 +176,9 @@ func InitializeConfigFile(ctx context.Context, cfgPath string) error {
 		conf.Server.Host = "127.0.0.1"
 		conf.Server.Port = 8000
 		if conf.Server.UseTLS {
-			conf.URLPrefix = fmt.Sprintf("https://%s", domain)
+			conf.Server.CustomOrigin = fmt.Sprintf("https://%s", domain)
 		} else {
-			conf.URLPrefix = fmt.Sprintf("http://%s", domain)
+			conf.Server.CustomOrigin = fmt.Sprintf("http://%s", domain)
 		}
 	}
 

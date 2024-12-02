@@ -9,7 +9,6 @@ import (
 )
 
 type Config struct {
-	URLPrefix    string `yaml:"url_prefix,omitempty"`
 	HomeRedirect string `yaml:"home_redirect,omitempty"`
 
 	Codec struct {
@@ -30,6 +29,8 @@ type Config struct {
 	Server struct {
 		Host string `yaml:"host"`
 		Port uint16 `yaml:"port"`
+
+		CustomOrigin string `yaml:"custom_origin,omitempty"`
 
 		UseTLS         bool   `yaml:"use_tls"`
 		TLSCertificate string `yaml:"tls_certificate,omitempty"`

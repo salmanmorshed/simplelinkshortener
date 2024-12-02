@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"math/rand"
 	"runtime/debug"
+	"strings"
 
 	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 )
 
 func GetBaseURL(conf *cfg.Config) string {
-	if conf.URLPrefix != "" {
-		return conf.URLPrefix
+	if conf.Server.CustomOrigin != "" {
+		return strings.TrimSuffix(conf.Server.CustomOrigin, "/")
 	}
 	scheme := "http"
 	portSuffix := ""
