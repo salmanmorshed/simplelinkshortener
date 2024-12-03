@@ -62,7 +62,7 @@
         }
 
         .header button,
-        .copy {
+        .link-action {
             background: none;
             color: var(--muted);
             padding: 4px 8px;
@@ -78,7 +78,7 @@
             border-color: transparent;
         }
 
-        .copy {
+        .link-action {
             font-size: 0.85em;
         }
 
@@ -359,6 +359,9 @@
             createLink(url) {
                 return request('/api/links', { method: 'POST', data: { url }, auth: true });
             },
+            deleteLink(linkId) {
+                return request(`/api/links/${linkId}`, { method: 'DELETE', auth: true });
+            },
         };
 
         function LoginView(state) {
@@ -400,6 +403,7 @@
         }
 
         function LinkRow(link) {
+            const createdAt = new Date(link.created_at);
             return el('tr', [
                 el('td', [
                     el('a', {
@@ -419,15 +423,25 @@
 
                 el('td', String(link.visits)),
 
-                el('td', { class: 'hide-mobile' }, new Date(link.created_at).toLocaleDateString()),
+                el('td', {
+                    class: 'hide-mobile',
+                    title: createdAt.toLocaleString(),
+                }, createdAt.toLocaleDateString()),
 
                 el('td', [
                     el('button', {
                         type: 'button',
-                        class: 'copy',
+                        class: 'link-action',
                         'data-action': 'copy-link',
                         'data-url': link.short_url,
                     }, 'Copy'),
+                    " ",
+                    el('button', {
+                        type: 'button',
+                        class: 'link-action',
+                        'data-action': 'delete-link',
+                        'data-id': link.id,
+                    }, 'Delete'),
                 ]),
             ]);
         }
@@ -447,7 +461,7 @@
                                 el('th', { class: 'hide-mobile' }, 'Destination'),
                                 el('th', 'Visits'),
                                 el('th', { class: 'hide-mobile' }, 'Created'),
-                                el('th'),
+                                el('th', "Actions"),
                             ]),
                         ]),
 
@@ -600,6 +614,19 @@
             }
         }
 
+        async function deleteLink(button) {
+            if (!confirm("Are you sure?")) return;
+            const linkID = button.dataset.id;
+            try {
+                await apiMethods.deleteLink(linkID)
+                state.links = state.links.filter(el => el.id != linkID);
+                render();
+
+            } catch (error) {
+                alert(`Failed to delete: ${error.message}`);
+            }
+        }
+
         async function changePage(offset) {
             const previousOffset = state.offset;
             state.offset = Math.max(0, offset);
@@ -656,6 +683,7 @@
 
             if (button.dataset.action === "logout") logout();
             if (button.dataset.action === "copy-link") copyLink(button);
+            if (button.dataset.action === "delete-link") deleteLink(button);
             if (button.dataset.action === "prev-page") changePage(state.offset - LIMIT);
             if (button.dataset.action === "next-page") changePage(state.offset + LIMIT);
         });
