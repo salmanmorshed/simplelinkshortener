@@ -39,8 +39,8 @@ func CreateRandomCodecAlphabet() string {
 
 func GetAppVersion() string {
 	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "development"
 	}
 	return info.Main.Version
 }

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -277,8 +276,7 @@ func (h *Handler) LinkCreate() http.HandlerFunc {
 			return
 		}
 
-		parsedURL, err := url.Parse(data.URL)
-		if err != nil || parsedURL.Scheme == "" || parsedURL.Host == "" {
+		if err := utils.CheckURLValidity(data.URL); err != nil {
 			writeJSON(w, http.StatusBadRequest, JD{"error": "url is invalid"})
 			return
 		}

@@ -2,7 +2,10 @@ package utils
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 	"unicode"
 )
 
@@ -52,6 +55,25 @@ func CheckPasswordStrengthValidity(password string) error {
 	}
 	if !hasDigit {
 		return errors.New("password must contain at least one digit")
+	}
+
+	return nil
+}
+
+var unsafeSchemes = []string{"javascript", "data", "vbscript", "file"}
+
+func CheckURLValidity(rawURL string) error {
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return errors.New("failed to parse url")
+	}
+
+	if slices.Contains(unsafeSchemes, strings.ToLower(parsedURL.Scheme)) {
+		return errors.New("url scheme is unsafe")
+	}
+
+	if parsedURL.Host == "" {
+		return errors.New("url is missing host")
 	}
 
 	return nil

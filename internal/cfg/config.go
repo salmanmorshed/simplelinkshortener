@@ -47,8 +47,6 @@ type Config struct {
 }
 
 func LoadConfigFromFile(configPath string) (*Config, error) {
-	var err error
-
 	cleanedConfigPath, err := filepath.Abs(filepath.Clean(configPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve config path: %w", err)
@@ -58,7 +56,7 @@ func LoadConfigFromFile(configPath string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can not open file %s: %w", cleanedConfigPath, err)
 	}
-	defer func() { _ = file.Close() }()
+	defer file.Close()
 
 	var conf *Config
 	decoder := yaml.NewDecoder(file)
@@ -74,18 +72,22 @@ func LoadConfigFromFile(configPath string) (*Config, error) {
 }
 
 func WriteConfigToFile(configPath string, conf *Config) error {
-	var err error
-
 	cleanedConfigPath, err := filepath.Abs(filepath.Clean(configPath))
 	if err != nil {
 		return fmt.Errorf("failed to resolve config path: %w", err)
 	}
 
-	file, err := os.OpenFile(cleanedConfigPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0644)
+	if fileInfo, err := os.Stat(cleanedConfigPath); err == nil {
+		if fileMode := fileInfo.Mode(); fileMode != 0600 {
+			os.Chmod(cleanedConfigPath, 0600) // config may contain secrets
+		}
+	}
+
+	file, err := os.OpenFile(cleanedConfigPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to open config file %s: %w", cleanedConfigPath, err)
 	}
-	defer func() { _ = file.Close() }()
+	defer file.Close()
 
 	encoder := yaml.NewEncoder(file)
 	if err := encoder.Encode(conf); err != nil {
