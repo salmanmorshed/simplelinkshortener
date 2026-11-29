@@ -5,48 +5,58 @@ on:
     tags:
       - '*'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
-          - goos: linux
-            goarch: amd64
-            suffix: "linux_x64"
-          - goos: linux
-            goarch: arm64
-            suffix: "linux_aarch64"
-          - goos: darwin
-            goarch: amd64
-            suffix: "macos_x64"
-          - goos: darwin
-            goarch: arm64
-            suffix: "macos_aarch64"
-          - goos: windows
-            goarch: amd64
-            suffix: "windows_x64.exe"
-
+          - { goos: linux,   goarch: amd64, suffix: linux_x64 }
+          - { goos: linux,   goarch: arm64, suffix: linux_aarch64 }
+          - { goos: darwin,  goarch: amd64, suffix: macos_x64 }
+          - { goos: darwin,  goarch: arm64, suffix: macos_aarch64 }
+          - { goos: windows, goarch: amd64, suffix: windows_x64.exe }
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
         with:
-          go-version: '1.23'
+          fetch-depth: 0
 
-      - name: Build binaries
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
         run: go build -o "bin/simplelinkshortener_${{ matrix.suffix }}" ./cmd/simplelinkshortener
 
-      - name: Create release
-        id: create_release
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simplelinkshortener_${{ matrix.suffix }}
+          path: bin/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: ${{ !env.ACT }}
+        with:
+          path: bin
+          pattern: simplelinkshortener_*
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        if: ${{ !env.ACT }}
         with:
           files: bin/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          fail_on_unmatched_files: true
