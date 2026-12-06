@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -140,6 +142,38 @@ func LoggingMiddleware() Middleware {
 				"from", r.RemoteAddr,
 				"delay", time.Since(start),
 			)
+		}
+	}
+}
+
+func keyFromAddr(addr string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	ip = ip.Unmap().WithZone("")
+	if ip.Is6() {
+		p, _ := ip.Prefix(64)
+		return p.String()
+	}
+	return ip.String()
+}
+
+func RateLimiterMiddleware(ctx context.Context) Middleware {
+	rl := NewSimpleRateLimiter(ctx, 10, 20) // TODO: source from cfg
+
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !rl.Allow(keyFromAddr(r.RemoteAddr)) {
+				writeJSON(w, http.StatusTooManyRequests, JD{"error": "rate limit exceeded"})
+				return
+			}
+
+			next(w, r)
 		}
 	}
 }
