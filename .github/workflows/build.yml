@@ -21,22 +21,21 @@ jobs:
           - { goos: darwin,  goarch: arm64, suffix: macos_aarch64 }
           - { goos: windows, goarch: amd64, suffix: windows_x64.exe }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version: '1.24'
+          go-version-file: 'go.mod'
 
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
         run: go build -o "bin/simplelinkshortener_${{ matrix.suffix }}" ./cmd/simplelinkshortener
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: simplelinkshortener_${{ matrix.suffix }}
           path: bin/*
@@ -49,14 +48,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        if: ${{ !env.ACT }}
         with:
           path: bin
           pattern: simplelinkshortener_*
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
-        if: ${{ !env.ACT }}
+      - uses: softprops/action-gh-release@v3
         with:
           files: bin/*
           fail_on_unmatched_files: true
