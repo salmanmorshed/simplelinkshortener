@@ -16,7 +16,7 @@ import (
 func SetupRouter(rootCtx context.Context, conf *cfg.Config, store db.Store, codec *intstrcodec.Codec) func() error {
 	handler := Handler{conf, store, codec}
 
-	apiCommon := chainMiddleware(RateLimiterMiddleware(rootCtx), LoggingMiddleware())
+	apiCommon := chainMiddleware(RateLimiterMiddleware(rootCtx, conf), LoggingMiddleware())
 	if conf.Server.UseCORS {
 		apiCommon = chainMiddleware(apiCommon, CORSMiddleware(conf.Server.CORSOrigins))
 	}

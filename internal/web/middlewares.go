@@ -3,13 +3,14 @@ package web
 import (
 	"context"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/salmanmorshed/simplelinkshortener/internal/cfg"
 	"github.com/salmanmorshed/simplelinkshortener/internal/db"
 	"github.com/salmanmorshed/simplelinkshortener/internal/utils"
 )
@@ -146,16 +147,43 @@ func LoggingMiddleware() Middleware {
 	}
 }
 
-func keyFromAddr(addr string) string {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		host = addr
+func parseHost(s string) netip.Addr {
+	if ap, err := netip.ParseAddrPort(s); err == nil {
+		return ap.Addr().Unmap().WithZone("")
 	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil {
-		return host
+	ip, _ := netip.ParseAddr(strings.Trim(s, "[]"))
+	return ip.Unmap().WithZone("")
+}
+
+func isTrusted(ip netip.Addr, trusted []netip.Prefix) bool {
+	return slices.ContainsFunc(
+		trusted,
+		func(p netip.Prefix) bool {
+			return p.Contains(ip)
+		},
+	)
+}
+
+func getRateLimiterKey(r *http.Request, trusted []netip.Prefix) string {
+	ip := parseHost(r.RemoteAddr)
+
+	if isTrusted(ip, trusted) {
+		xffEntries := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+		for _, xffEntry := range slices.Backward(xffEntries) {
+			h := parseHost(strings.TrimSpace(xffEntry))
+			if !h.IsValid() {
+				break
+			}
+			ip = h
+			if !isTrusted(h, trusted) {
+				break
+			}
+		}
 	}
-	ip = ip.Unmap().WithZone("")
+
+	if !ip.IsValid() {
+		return "*" // assume malice, map to global limiter
+	}
 	if ip.Is6() {
 		p, _ := ip.Prefix(64)
 		return p.String()
@@ -163,12 +191,24 @@ func keyFromAddr(addr string) string {
 	return ip.String()
 }
 
-func RateLimiterMiddleware(ctx context.Context) Middleware {
+func RateLimiterMiddleware(ctx context.Context, conf *cfg.Config) Middleware {
 	rl := NewSimpleRateLimiter(ctx, 10, 20) // TODO: source from cfg
+
+	trusted := []netip.Prefix{}
+	if conf.Server.CustomOrigin != "" {
+		// == running behind a reverse proxy. TODO: add explicit conf option
+		trusted = append(
+			trusted,
+			netip.MustParsePrefix("127.0.0.0/8"),
+			netip.MustParsePrefix("::1/128"),
+		) // TODO: improve
+	}
 
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if !rl.Allow(keyFromAddr(r.RemoteAddr)) {
+			key := getRateLimiterKey(r, trusted)
+			if allowed, retryAfter := rl.Allow(key); !allowed {
+				w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 				writeJSON(w, http.StatusTooManyRequests, JD{"error": "rate limit exceeded"})
 				return
 			}

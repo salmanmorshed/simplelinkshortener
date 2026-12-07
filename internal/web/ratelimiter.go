@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"math"
 	"sync"
 	"time"
 
@@ -40,7 +41,7 @@ func NewSimpleRateLimiter(ctx context.Context, limit, burst int) *SimpleRateLimi
 	return srl
 }
 
-func (srl *SimpleRateLimiter) Allow(identifier string) bool {
+func (srl *SimpleRateLimiter) Allow(identifier string) (bool, int) {
 	srl.mu.Lock()
 	defer srl.mu.Unlock()
 
@@ -50,7 +51,13 @@ func (srl *SimpleRateLimiter) Allow(identifier string) bool {
 		srl.limiters[identifier] = lim
 	}
 
-	return lim.Allow()
+	rsrvn := lim.Reserve()
+	if delay := rsrvn.Delay(); delay > 0 {
+		rsrvn.Cancel()
+		return false, max(1, int(math.Ceil(delay.Seconds())))
+	}
+
+	return true, 0
 }
 
 func (srl *SimpleRateLimiter) cleanup() {
