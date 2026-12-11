@@ -194,14 +194,11 @@ func getRateLimiterKey(r *http.Request, trusted []netip.Prefix) string {
 func RateLimiterMiddleware(ctx context.Context, conf *cfg.Config) Middleware {
 	rl := NewSimpleRateLimiter(ctx, 10, 20) // TODO: source from cfg
 
-	trusted := []netip.Prefix{}
-	if conf.Server.CustomOrigin != "" {
-		// == running behind a reverse proxy. TODO: add explicit conf option
-		trusted = append(
-			trusted,
-			netip.MustParsePrefix("127.0.0.0/8"),
-			netip.MustParsePrefix("::1/128"),
-		) // TODO: improve
+	var trusted []netip.Prefix
+	if conf.Server.UseReverseProxy {
+		for _, prefix := range conf.Server.TrustedPrefixes {
+			trusted = append(trusted, netip.MustParsePrefix(prefix)) // already validated by config validator
+		}
 	}
 
 	return func(next http.HandlerFunc) http.HandlerFunc {

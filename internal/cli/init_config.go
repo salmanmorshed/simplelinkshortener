@@ -171,10 +171,13 @@ func InitializeConfigFile(ctx context.Context, cfgPath string) error {
 		} else {
 			conf.Server.Port = 80
 		}
+		conf.Server.UseReverseProxy = false
 	} else {
 		conf.Server.UseTLS = false
 		conf.Server.Host = "127.0.0.1"
 		conf.Server.Port = 8000
+		conf.Server.UseReverseProxy = true
+		conf.Server.TrustedPrefixes = []string{"127.0.0.0/8", "::1/128"}
 		if conf.Server.UseTLS {
 			conf.Server.CustomOrigin = fmt.Sprintf("https://%s", domain)
 		} else {

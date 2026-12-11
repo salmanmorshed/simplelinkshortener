@@ -30,7 +30,9 @@ type Config struct {
 		Host string `yaml:"host"`
 		Port uint16 `yaml:"port"`
 
-		CustomOrigin string `yaml:"custom_origin,omitempty"`
+		UseReverseProxy bool     `yaml:"use_reverse_proxy,omitempty"`
+		TrustedPrefixes []string `yaml:"trusted_prefixes,omitempty"`
+		CustomOrigin    string   `yaml:"custom_origin,omitempty"`
 
 		UseTLS         bool   `yaml:"use_tls"`
 		TLSCertificate string `yaml:"tls_certificate,omitempty"`

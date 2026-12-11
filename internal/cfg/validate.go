@@ -3,6 +3,7 @@ package cfg
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 )
 
 func validateConfigValues(conf *Config) error {
@@ -33,6 +34,21 @@ func validateConfigValues(conf *Config) error {
 		}
 	default:
 		return fmt.Errorf("database: invalid type '%s'", conf.Database.Type)
+	}
+
+	if conf.Server.UseReverseProxy {
+		if conf.Server.CustomOrigin == "" {
+			return errors.New("server: custom_origin required for use_reverse_proxy")
+		}
+		if len(conf.Server.TrustedPrefixes) < 1 {
+			return errors.New("server: at least 1 trusted_prefixes must be configured for use_reverse_proxy")
+		}
+		for _, prefixStr := range conf.Server.TrustedPrefixes {
+			_, prefixErr := netip.ParsePrefix(prefixStr)
+			if prefixErr != nil {
+				return fmt.Errorf("server: trusted_prefixes: invalid prefix value: %s", prefixStr)
+			}
+		}
 	}
 
 	if conf.Server.UseTLS {
