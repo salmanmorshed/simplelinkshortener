@@ -44,12 +44,14 @@ This serves the web UI and the API.
 #### Server
 
 - **`server.host`**, **`server.port`** — Host and port of the server. **Tip**: Behind a reverse proxy (e.g. nginx), keep the generated `127.0.0.1:8000` and forward all traffic there; otherwise use your shortener domain on port `80` or `443`.
-- **`server.custom_origin`** — The public address of the shortener. Set this manually when running behind a reverse proxy, so that generated short links point at the public address instead of the internal one. Leave it empty to derive the address from `server.host` and `server.port`.
+- **`server.use_reverse_proxy`** - If you intend to run it behind a reverse proxy, set it to `true`. If enabled, config must also provide `server.custom_origin` and `server.trusted_prefixes`.
+  - **`server.custom_origin`** — The public address of the shortener. Typically the address is derived from `server.host` and `server.port`. Only necessary when the server is running behind a reverse proxy.
+  - **`server.trusted_prefixes`** — The list of IP address prefix(s) of all proxies between the service and public internet. Only necessary when the server is running behind a reverse proxy. **Why?**: It is required for the built-in rate limiter to fuction properly.
 - **`server.use_tls`** — Turn on if the server should serve HTTPS itself, then set `server.tls_certificate` and `server.tls_private_key` to your certificate and key files. Leave it off behind a reverse proxy that already handles HTTPS.
 - **`server.use_cache`** — Enable a light in-memory cache for recently visited links. Speeds up responses and reduces database load. **Note**: When enabled, the the cache flushes the tracked visit count back to the database periodically and before shutdown.
 - **`server.cache_capacity`** — Maximum number of links the cache keeps. Defaults to 10.
-- **`server.cache_ttl`** — How long (seconds) the cache keeps cold links before eviction. Defaults to 3600.
-- **`server.cache_cycle`** — How often (seconds) the cache flushes tracked visit back to the database. Defaults to 60.
+  - **`server.cache_ttl`** — How long (seconds) the cache keeps cold links before eviction. Defaults to 3600.
+  - **`server.cache_cycle`** — How often (seconds) the cache flushes tracked visit back to the database. Defaults to 60.
 - **`server.use_cors`**, **`server.cors_origins`** — Should be left disabled. Only needed if you intend to use a web app served from a different origin that calls the API from a browser. **Tip**: You can set `home_redirect` to send users to a custom web app of your own.
 
 #### Others
